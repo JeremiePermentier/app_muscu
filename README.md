@@ -1,0 +1,40 @@
+# Muscu — PWA
+
+Application de suivi de musculation (programmes, séance en cours, minuteur de repos, progression), installable sur iPhone sans l'App Store.
+
+Aucun outil de build : HTML, CSS et JavaScript sans dépendance. Les données sont stockées uniquement sur le téléphone (localStorage) : aucun serveur, aucun compte. L'app ne fait aucune requête externe, car les polices (licence SIL OFL) sont incluses dans `fonts/`.
+
+Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.
+
+## Mettre en ligne (GitHub Pages, gratuit)
+
+Il faut une adresse en HTTPS pour qu'iOS installe l'app.
+
+1. Crée un dépôt GitHub (par exemple `muscu`) et envoie-y le contenu de ce dossier.
+2. Sur GitHub, va dans **Settings → Pages**, choisis *Deploy from a branch*, puis la branche `main` et le dossier `/ (root)`.
+3. Après une minute, l'app est en ligne à l'adresse `https://<ton-pseudo>.github.io/muscu/`.
+
+Netlify Drop (https://app.netlify.com/drop) marche aussi : il suffit d'y glisser le dossier.
+
+## Installer sur l'iPhone
+
+1. Ouvre l'adresse dans **Safari**.
+2. Appuie sur **Partager** (carré avec une flèche), puis sur **Sur l'écran d'accueil**.
+3. Lance l'app depuis l'icône : elle s'ouvre en plein écran et fonctionne hors ligne.
+
+## Mettre à jour
+
+Modifie les fichiers et change `VERSION` dans `sw.js` (`muscu-v2`, etc.), puis remets en ligne. L'iPhone récupère la nouvelle version à la prochaine ouverture de l'app, ou à celle d'après.
+
+## Limites connues (iOS)
+
+- L'écran reste allumé pendant une séance. Si tu verrouilles le téléphone, aucun son ne te prévient à la fin du repos ; le décompte, lui, continue et se met à jour quand tu reviens dans l'app.
+- Pas de vibration sur iPhone (Safari ne la propose pas).
+
+## Tester en local
+
+```bash
+python3 -m http.server 8765
+```
+
+Puis ouvre http://localhost:8765.
