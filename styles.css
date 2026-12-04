@@ -277,7 +277,8 @@ svg { flex-shrink: 0; }
 /* Brut : les cases descendent jusqu'au bord de l'écran (pas de bande blanche sous la barre) */
 [data-theme="brut"] .nav { padding: 0; }
 [data-theme="brut"] .nav-inner { gap: 0; }
-[data-theme="brut"] .nav button { min-height: calc(50px + max(6px, var(--sb) - 26px)); padding-top: 4px; padding-bottom: max(6px, calc(var(--sb) - 26px)); color: #111111; text-transform: uppercase; font-weight: 600; border-right: 2px solid #111111; }
+/* Marge basse suffisante pour que les libellés ne soient pas rognés par les coins arrondis de l'écran */
+[data-theme="brut"] .nav button { min-height: calc(50px + max(8px, var(--sb) - 14px)); padding-top: 4px; padding-bottom: max(8px, calc(var(--sb) - 14px)); font-size: 10px; letter-spacing: .01em; color: #111111; text-transform: uppercase; font-weight: 600; border-right: 2px solid #111111; }
 [data-theme="brut"] .nav button:last-child { border-right: 0; }
 [data-theme="brut"] .label, [data-theme="brut"] .sets-head { font-family: 'Space Mono', ui-monospace, monospace; letter-spacing: .02em; }
 [data-theme="brut"] .set.done { border: 2px solid #111111; }
