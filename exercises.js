@@ -186,44 +186,90 @@ const findExercise = name => EX_INDEX.get(normName(name)) || null;
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r1 = n => Math.round(n * 10) / 10;
 
+// Segments du corps mis en couleur selon les muscles travaillés
+const MUSCLE_SEGMENTS = [
+  [/pec|epaule|dos|lombaire|abdo|gainage|flechisseur/, ['S-P']],
+  [/biceps|triceps/, ['S-E', 'S-E2']],
+  [/quadri|ischio|fessier/, ['P-K', 'P-K2']],
+  [/mollet/, ['K-A', 'K2-A2']],
+];
+function hlSegments(ex) {
+  const set = new Set();
+  ex.muscles.forEach(m => { const n = normName(m); MUSCLE_SEGMENTS.forEach(([re, segs]) => { if (re.test(n)) segs.forEach(s => set.add(s)); }); });
+  return set;
+}
+
+// Cadre de la scène : englobe les deux positions, l'équipement et le décor, au format 5:4
+function sceneBox(ex) {
+  const { a, b, props, moving } = ex.scene;
+  const xs = [], ys = [];
+  const add = (x, y, r = 0) => { xs.push(x - r, x + r); ys.push(y - r, y + r); };
+  [a, b].forEach(p => {
+    Object.values(p).forEach(([x, y]) => add(x, y, 6));
+    const h = headPos(p); add(h[0], h[1], 12);
+    moving.forEach(m => { const q = p[m.at]; if (q) add(q[0], q[1], m.t === 'plate' ? 13 : 14); if (m.to) add(m.to[0], m.to[1], 5); });
+  });
+  const num = (s, k) => { const m = s.match(new RegExp(`\\b${k}="(-?[\\d.]+)"`)); return m ? Number(m[1]) : null; };
+  (props.match(/<(line|rect|circle)[^>]*>/g) || []).forEach(t => {
+    if (t.startsWith('<line')) { add(num(t, 'x1'), num(t, 'y1')); add(num(t, 'x2'), Math.min(num(t, 'y2'), 130)); }
+    else if (t.startsWith('<rect')) { add(num(t, 'x'), num(t, 'y')); add(num(t, 'x') + num(t, 'width'), num(t, 'y') + num(t, 'height')); }
+    else add(num(t, 'cx'), num(t, 'cy'), num(t, 'r'));
+  });
+  ys.push(134);
+  let x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 6, y0 = Math.min(...ys) - 6, y1 = Math.max(...ys);
+  let w = Math.max(x1 - x0, 96), h = y1 - y0;
+  if (w / h < 1.25) w = h * 1.25; else h = w / 1.25;
+  const cx = (x0 + x1) / 2;
+  return [r1(cx - w / 2), r1(y1 - h), r1(w), r1(h)];
+}
+function headPos(p) { const dx = p.S[0] - p.P[0], dy = p.S[1] - p.P[1], d = Math.hypot(dx, dy) || 1; return [p.S[0] + dx / d * 15, p.S[1] + dy / d * 15]; }
+
 function exerciseSvg(ex, opts = {}) {
   const { animate = true, label = true } = opts;
   if (!ex) {
-    return `<svg class="fig" viewBox="0 -24 200 160" aria-hidden="true"><line class="prop" x1="10" y1="130" x2="190" y2="130"/><text x="100" y="70" text-anchor="middle" class="fig-q">?</text></svg>`;
+    return `<svg class="fig" viewBox="0 -24 200 160" aria-hidden="true"><line class="floor" x1="10" y1="130" x2="190" y2="130"/><text x="100" y="80" text-anchor="middle" class="fig-q">?</text></svg>`;
   }
   const { a, b, props, moving } = ex.scene;
   const anim = animate && !REDUCED_MOTION;
-  const from = anim ? a : b; // vignette fixe : position la plus parlante (arrivée)
+  const from = anim ? a : b; // vignette fixe : position d'arrivée, avec la position de départ en filigrane
+  const hl = hlSegments(ex);
+  const vb = sceneBox(ex);
   const A_ = (attr, v0, v1) => (!anim || r1(v0) === r1(v1)) ? '' :
     `<animate attributeName="${attr}" values="${r1(v0)};${r1(v1)};${r1(v0)}" dur="2.8s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
-  const pt = (p, k) => p[k];
-  const line = (k1, k2, cls) => {
-    const p = pt(from, k1), q = pt(from, k2), p1 = pt(b, k1), q1 = pt(b, k2);
-    return `<line class="${cls}" x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}">${A_('x1', p[0], p1[0])}${A_('y1', p[1], p1[1])}${A_('x2', q[0], q1[0])}${A_('y2', q[1], q1[1])}</line>`;
-  };
-  const head = p => { const dx = p.S[0] - p.P[0], dy = p.S[1] - p.P[1], d = Math.hypot(dx, dy) || 1; return [p.S[0] + dx / d * 14, p.S[1] + dy / d * 14]; };
-  const h0 = head(from), h1 = head(b);
+  const seg = (p0a, p0b, p1a, p1b, cls) => `<line class="${cls}" x1="${r1(p0a[0])}" y1="${r1(p0a[1])}" x2="${r1(p0b[0])}" y2="${r1(p0b[1])}">${A_('x1', p0a[0], p1a[0])}${A_('y1', p0a[1], p1a[1])}${A_('x2', p0b[0], p1b[0])}${A_('y2', p0b[1], p1b[1])}</line>`;
   const circle = (c0, c1, r, cls) => `<circle class="${cls}" cx="${r1(c0[0])}" cy="${r1(c0[1])}" r="${r}">${A_('cx', c0[0], c1[0])}${A_('cy', c0[1], c1[1])}</circle>`;
   const off = (p, dx, dy) => [p[0] + dx, p[1] + dy];
-  const seg = (p0a, p0b, p1a, p1b, cls) => `<line class="${cls}" x1="${r1(p0a[0])}" y1="${r1(p0a[1])}" x2="${r1(p0b[0])}" y2="${r1(p0b[1])}">${A_('x1', p0a[0], p1a[0])}${A_('y1', p0a[1], p1a[1])}${A_('x2', p0b[0], p1b[0])}${A_('y2', p0b[1], p1b[1])}</line>`;
+
+  // Corps : [articulation 1, articulation 2, classe de largeur]
+  const BODY = [['P', 'K', 'thigh'], ['K', 'A', 'shin'], ['S', 'P', 'torso'], ['S', 'E', 'arm'], ['E', 'W', 'fore']];
+  const BODY2 = [['P', 'K2', 'thigh'], ['K2', 'A2', 'shin'], ['S', 'E2', 'arm'], ['E2', 'W2', 'fore']].filter(([, k]) => a[k]);
+  const limb = (pose0, pose1, [k1, k2, w], extra) => {
+    const key = `${k1}-${k2}`;
+    const cls = `limb ${w}${hl.has(key) ? ' hl' : ''}${extra}`;
+    return seg(pose0[k1], pose0[k2], pose1[k1], pose1[k2], cls);
+  };
+  const figure = (p0, p1, extra) => {
+    const back = BODY2.map(s => limb(p0, p1, s, extra + ' far')).join('');
+    const front = BODY.map(s => limb(p0, p1, s, extra)).join('');
+    const foot = a.T ? seg(p0.A, p0.T, p1.A, p1.T, 'limb foot' + extra) : '';
+    const hands = ['W', 'W2'].filter(k => a[k]).map(k => circle(p0[k], p1[k], 3.6, 'hand' + extra + (k === 'W2' ? ' far' : ''))).join('');
+    return back + front + foot + circle(headPos(p0), headPos(p1), 10, 'head' + extra) + hands;
+  };
 
   let back = '', front = '';
   for (const m of moving) {
     const p0 = from[m.at], p1 = b[m.at];
     if (m.t === 'cable') back += seg(p0, m.to, p1, m.to, 'cable');
-    else if (m.t === 'plate') front += circle(p0, p1, 11, 'weight');
-    else if (m.t === 'db') front += seg(off(p0, -7, 0), off(p0, 7, 0), off(p1, -7, 0), off(p1, 7, 0), 'db');
+    else if (m.t === 'plate') front += seg(off(p0, 0, -12), off(p0, 0, 12), off(p1, 0, -12), off(p1, 0, 12), 'plate') + circle(p0, p1, 2.5, 'bar-end');
+    else if (m.t === 'db') front += seg(off(p0, -8, 0), off(p0, 8, 0), off(p1, -8, 0), off(p1, 8, 0), 'db');
     else if (m.t === 'handle') front += seg(off(p0, -12, 0), off(p0, 12, 0), off(p1, -12, 0), off(p1, 12, 0), 'handle');
-    else if (m.t === 'roller') front += circle(p0, p1, 6, 'weight');
+    else if (m.t === 'roller') front += circle(p0, p1, 6.5, 'roller');
     else if (m.t === 'foot') back += seg(off(p0, 2, -16), off(p0, 10, 12), off(p1, 2, -16), off(p1, 10, 12), 'handle');
   }
-  const limbs2 = [['S', 'E2'], ['E2', 'W2'], ['P', 'K2'], ['K2', 'A2']].filter(([, k]) => a[k]);
-  const body = [['P', 'K'], ['K', 'A'], ['S', 'P'], ['S', 'E'], ['E', 'W']];
+  const ghost = anim ? '' : `<g class="ghost">${figure(a, a, '')}</g>`;
   const name = label ? `role="img" aria-label="Illustration : ${ex.name}"` : 'aria-hidden="true"';
-  return `<svg class="fig" viewBox="0 -24 200 160" ${name}>
-    <line class="floor" x1="6" y1="130" x2="194" y2="130"/>${props}${back}
-    ${limbs2.map(([k1, k2]) => line(k1, k2, 'limb limb-2')).join('')}
-    ${body.map(([k1, k2]) => line(k1, k2, 'limb')).join('')}${a.T ? line('A', 'T', 'limb foot') : ''}
-    ${circle(h0, h1, 9, 'head')}${front}
+  return `<svg class="fig" viewBox="${vb.join(' ')}" ${name}>
+    <line class="floor" x1="${vb[0] - 20}" y1="130" x2="${vb[0] + vb[2] + 20}" y2="130"/>${props}${back}${ghost}
+    ${figure(from, b, '')}${front}
   </svg>`;
 }

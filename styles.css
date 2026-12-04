@@ -288,21 +288,31 @@ svg { flex-shrink: 0; }
 [data-theme="abysse"] .label { letter-spacing: .04em; }
 
 /* Illustrations d'exercices */
-.fig { display: block; width: 100%; height: 100%; overflow: visible; }
-.fig .limb { stroke: var(--text); stroke-width: 7; stroke-linecap: round; fill: none; }
-.fig .limb-2 { opacity: .32; }
-.fig .head { fill: var(--text); }
+.fig { display: block; width: 100%; height: 100%; overflow: hidden; --fig-hl: var(--accent); --fig-eq: var(--muted); }
+.fig .limb { stroke: var(--text); stroke-linecap: round; fill: none; }
+.fig .torso { stroke-width: 12; }
+.fig .thigh { stroke-width: 9; }
+.fig .shin, .fig .arm { stroke-width: 7.5; }
+.fig .fore, .fig .foot { stroke-width: 6.5; }
+.fig .hl { stroke: var(--fig-hl); }
+.fig .far { opacity: .38; }
+.fig .head, .fig .hand { fill: var(--text); }
+.fig .ghost { opacity: .16; }
 .fig .floor { stroke: var(--border-2); stroke-width: 3; stroke-linecap: round; }
-.fig .prop { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; fill: none; opacity: .7; }
-.fig .prop-fill { fill: var(--muted); opacity: .55; }
+.fig .prop { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; fill: none; opacity: .6; }
+.fig .prop-fill { fill: var(--muted); opacity: .45; }
 .fig .cable { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 3 3; }
-.fig .weight { fill: var(--accent); stroke: var(--text); stroke-width: 2; }
-.fig .db, .fig .handle { stroke: var(--accent); stroke-width: 7; stroke-linecap: round; }
-[data-theme="craie"] .fig .db, [data-theme="craie"] .fig .handle { stroke: var(--accent-ink); }
-[data-theme="brut"] .fig .db, [data-theme="brut"] .fig .handle { stroke: #111111; }
+.fig .plate { stroke: var(--fig-eq); stroke-width: 9; stroke-linecap: round; }
+.fig .bar-end { fill: var(--text); }
+.fig .db, .fig .handle { stroke: var(--fig-eq); stroke-width: 6.5; stroke-linecap: round; }
+.fig .roller { fill: var(--fig-eq); }
+[data-theme="craie"] .fig { --fig-hl: var(--accent); --fig-eq: #8C8576; }
+[data-theme="brut"] .fig { --fig-hl: #FF5FA2; --fig-eq: #6B6A66; }
+.fig-legend { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+[data-theme="brut"] .fig-legend { background: #FF5FA2; border-radius: 0; }
 .fig-q { font-size: 64px; font-weight: 700; fill: var(--muted); }
 .fig-box, .fig-thumb, .fig-hero { background: var(--surface-2); border-radius: var(--r-md); }
-.fig-thumb { width: 64px; height: 52px; flex-shrink: 0; padding: 3px; }
+.fig-thumb { width: 72px; height: 58px; flex-shrink: 0; padding: 4px; }
 .fig-hero { aspect-ratio: 5 / 4; max-height: 320px; padding: 12px; border-radius: var(--r-xl); }
 .session-fig { display: block; width: 100%; height: 132px; padding: 8px; border: 0; }
 .ex-item { padding: 8px 12px 8px 8px; }

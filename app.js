@@ -371,7 +371,7 @@ function viewExercise() {
     <div class="between"><button type="button" class="icon-btn" aria-label="Retour" data-action="ex-back">${I.back}</button><span class="label">${esc(e.group)}</span><div style="width:44px"></div></div>
     <div class="fig-hero">${exerciseSvg(e)}</div>
     <h1 class="ex-title">${esc(e.name)}</h1>
-    <div class="chips">${e.muscles.map(m => `<span class="chip">${esc(m)}</span>`).join('')}<span class="chip muted">${esc(e.equip)}</span></div>
+    <div class="chips">${e.muscles.map(m => `<span class="chip"><i class="fig-legend" aria-hidden="true"></i>${esc(m)}</span>`).join('')}<span class="chip muted">${esc(e.equip)}</span></div>
     <div class="ex-facts"><div><b class="num">${e.sets}</b><span>séries</span></div><div><b class="num">${e.reps}</b><span>${e.name === 'Gainage' ? 'secondes' : 'reps'}</span></div><div><b class="num">${mmss(e.rest)}</b><span>repos</span></div></div>
     <section class="stack"><h2 class="h2">Conseils</h2><ol class="tips">${e.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></section>
     ${pick
