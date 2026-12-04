@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" style="background:#0C0D0F;color-scheme:dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<style>html,body{margin:0;background:#0C0D0F}html[data-theme=craie],html[data-theme=craie] body{background:#F3EFE7}html[data-theme=abysse],html[data-theme=abysse] body{background:#0A1220}html[data-theme=brut],html[data-theme=brut] body{background:#E9E8E3}</style>
 <title>Muscu</title>
 <meta name="theme-color" content="#0C0D0F">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,6 +19,8 @@
     document.documentElement.dataset.theme = t;
     var light = t === 'craie' || t === 'brut';
     var bg = { volt: '#0C0D0F', craie: '#F3EFE7', abysse: '#0A1220', brut: '#E9E8E3' }[t] || '#0C0D0F';
+    document.documentElement.style.background = bg;
+    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
     document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
     document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute('content', light ? 'default' : 'black-translucent');
   })();

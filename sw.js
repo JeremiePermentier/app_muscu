@@ -1,5 +1,5 @@
 // Incrémente VERSION à chaque mise en ligne pour que l'iPhone récupère la nouvelle version.
-const VERSION = 'muscu-v3';
+const VERSION = 'muscu-v4';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/inter-var.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-700.woff2',
   'fonts/archivo-var.woff2', 'fonts/sora-var.woff2', 'fonts/manrope-var.woff2', 'fonts/space-grotesk-var.woff2', 'fonts/space-mono-700.woff2'];
@@ -17,11 +17,14 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // Réseau d'abord (pour recevoir les mises à jour), cache si hors ligne
-  e.respondWith(
-    fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+  // Cache d'abord (lancement instantané), mise à jour du cache en arrière-plan
+  e.respondWith(caches.open(VERSION).then(async cache => {
+    const cached = await cache.match(req, { ignoreSearch: true });
+    const network = fetch(req).then(res => {
+      if (res.ok) cache.put(req, res.clone());
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
-  );
+    });
+    if (cached) { e.waitUntil(network.catch(() => {})); return cached; }
+    return network.catch(async () => (await cache.match('index.html')) || Response.error());
+  }));
 });
