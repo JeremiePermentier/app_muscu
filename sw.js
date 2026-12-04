@@ -1,15 +1,19 @@
 // Incrémente VERSION à chaque mise en ligne pour que l'iPhone récupère la nouvelle version.
-const VERSION = 'muscu-v5';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+const VERSION = 'muscu-v7';
+const SHELL = ['./', 'index.html', 'styles.css', 'exercises.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/inter-var.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-700.woff2',
   'fonts/archivo-var.woff2', 'fonts/sora-var.woff2', 'fonts/manrope-var.woff2', 'fonts/space-grotesk-var.woff2', 'fonts/space-mono-700.woff2'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))) /* contourne le cache HTTP : fichiers frais dès le déploiement */).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('message', e => {
+  if (e.data === 'version' && e.source) e.source.postMessage({ version: VERSION });
 });
 
 self.addEventListener('fetch', e => {

@@ -1,0 +1,229 @@
+'use strict';
+/* Bibliothèque d'exercices + pictogrammes animés (SVG généré, aucune image externe).
+   Chaque scène décrit deux positions (a = départ, b = arrivée) d'une silhouette vue de profil :
+   S épaule, E coude, W poignet, P hanche, K genou, A cheville (E2/W2/K2/A2 : 2e membre, T : pointe du pied).
+   Repère : x 0→200, y -24→136, sol à y = 130. */
+
+const STAND = { S: [100, 30], E: [100, 52], W: [100, 74], P: [100, 68], K: [100, 98], A: [100, 128] };
+const pose = (o) => Object.assign({}, STAND, o);
+
+// Éléments fixes réutilisables
+const BENCH = '<rect class="prop-fill" x="40" y="102" width="78" height="6" rx="2"/><line class="prop" x1="48" y1="108" x2="48" y2="130"/><line class="prop" x1="110" y1="108" x2="110" y2="130"/>';
+const PULLUP = '<line class="prop" x1="54" y1="-16" x2="146" y2="-16"/><line class="prop" x1="60" y1="-16" x2="60" y2="-24"/><line class="prop" x1="140" y1="-16" x2="140" y2="-24"/>';
+const SEAT = (x, y, w) => `<rect class="prop-fill" x="${x}" y="${y}" width="${w}" height="6" rx="2"/><line class="prop" x1="${x + w / 2}" y1="${y + 6}" x2="${x + w / 2}" y2="130"/>`;
+
+const EXERCISES = [
+  /* ---------- Pecs ---------- */
+  { name: 'Développé couché', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Barre', sets: 4, reps: 8, rest: 120,
+    tips: ['Omoplates serrées et plaquées sur le banc', 'Descends la barre au bas des pecs, coudes à 45°', 'Pieds ancrés au sol, fessiers sur le banc'],
+    scene: { props: BENCH, moving: [{ t: 'plate', at: 'W' }],
+      a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [64, 54] },
+      b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [44, 108], W: [62, 88] } } },
+  { name: 'Développé incliné haltères', group: 'Pecs', muscles: ['Haut des pecs', 'Épaules', 'Triceps'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
+    tips: ['Banc incliné à 30-45°', 'Descends les haltères sur les côtés du haut des pecs', 'Pousse en rapprochant les haltères sans les cogner'],
+    scene: { props: '<line class="prop" x1="44" y1="62" x2="92" y2="106"/>' + SEAT(80, 104, 32), moving: [{ t: 'db', at: 'W' }],
+      a: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [78, 52], W: [86, 32] },
+      b: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [52, 84], W: [68, 72] } } },
+  { name: 'Pompes', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 15, rest: 60,
+    tips: ['Corps gainé, de la tête aux talons', 'Mains un peu plus larges que les épaules', 'Poitrine près du sol, sans creuser le dos'],
+    scene: { props: '', moving: [],
+      a: { A: [40, 126], K: [70, 116], P: [100, 106], S: [138, 92], E: [140, 110], W: [140, 128] },
+      b: { A: [40, 126], K: [70, 120], P: [100, 114], S: [138, 108], E: [122, 116], W: [140, 128] } } },
+  { name: 'Dips', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Barres parallèles', sets: 3, reps: 10, rest: 90,
+    tips: ['Buste légèrement penché vers l’avant pour les pecs', 'Descends jusqu’à ce que les épaules passent sous les coudes', 'Remonte bras tendus sans verrouiller brutalement'],
+    scene: { props: '<line class="prop" x1="84" y1="74" x2="136" y2="74"/><line class="prop" x1="130" y1="74" x2="130" y2="130"/>', moving: [],
+      a: { S: [100, 28], E: [102, 50], W: [102, 72], P: [98, 66], K: [90, 92], A: [70, 104] },
+      b: { S: [104, 50], E: [84, 58], W: [102, 72], P: [96, 88], K: [88, 114], A: [66, 124] } } },
+  { name: 'Écarté à la poulie', group: 'Pecs', muscles: ['Pecs'], equip: 'Poulie', sets: 3, reps: 12, rest: 60,
+    tips: ['Coudes légèrement fléchis et fixes', 'Ramène les mains devant la poitrine en serrant les pecs', 'Contrôle le retour, sans laisser les bras partir en arrière'],
+    scene: { props: '<circle class="prop" cx="30" cy="-6" r="4"/><circle class="prop" cx="170" cy="-6" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [30, -6] }, { t: 'cable', at: 'W2', to: [170, -6] }],
+      a: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [80, 26], W: [60, 22], E2: [120, 26], W2: [140, 22] },
+      b: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [86, 46], W: [98, 58], E2: [114, 46], W2: [102, 58] } } },
+
+  /* ---------- Dos ---------- */
+  { name: 'Tractions', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Barre fixe', sets: 4, reps: 8, rest: 120,
+    tips: ['Prise un peu plus large que les épaules', 'Tire les coudes vers les hanches, poitrine vers la barre', 'Descends bras tendus à chaque répétition'],
+    scene: { props: PULLUP, moving: [],
+      a: { W: [100, -14], E: [100, 8], S: [100, 30], P: [100, 68], K: [96, 96], A: [80, 118] },
+      b: { W: [96, -14], E: [82, 6], S: [100, 2], P: [100, 40], K: [98, 68], A: [84, 90] } } },
+  { name: 'Rowing barre', group: 'Dos', muscles: ['Dos', 'Biceps', 'Lombaires'], equip: 'Barre', sets: 4, reps: 8, rest: 90,
+    tips: ['Dos plat, buste penché à environ 45°', 'Tire la barre vers le nombril', 'Serre les omoplates en haut du mouvement'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { A: [100, 128], K: [108, 100], P: [96, 74], S: [132, 52], E: [134, 74], W: [134, 96] },
+      b: { A: [100, 128], K: [108, 100], P: [96, 74], S: [132, 52], E: [116, 62], W: [130, 76] } } },
+  { name: 'Tirage horizontal', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Poulie', sets: 3, reps: 10, rest: 90,
+    tips: ['Buste droit, poitrine sortie', 'Tire la poignée vers le bas du ventre', 'Ne te balance pas d’avant en arrière'],
+    scene: { props: SEAT(66, 102, 30) + '<line class="prop" x1="142" y1="88" x2="142" y2="112"/><circle class="prop" cx="172" cy="92" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [172, 92] }, { t: 'handle', at: 'W' }],
+      a: { P: [80, 98], S: [92, 61], E: [112, 68], W: [134, 72], K: [108, 90], A: [136, 98] },
+      b: { P: [80, 98], S: [84, 60], E: [68, 72], W: [88, 80], K: [108, 90], A: [136, 98] } } },
+  { name: 'Tirage vertical', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Poulie', sets: 3, reps: 10, rest: 90,
+    tips: ['Prise large, buste légèrement incliné en arrière', 'Descends la barre vers le haut de la poitrine', 'Remonte lentement, bras presque tendus'],
+    scene: { props: SEAT(80, 98, 34) + '<circle class="prop" cx="104" cy="-20" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [104, -20] }, { t: 'handle', at: 'W' }],
+      a: { P: [96, 96], S: [94, 58], E: [102, 36], W: [106, 14], K: [124, 96], A: [126, 126] },
+      b: { P: [96, 96], S: [94, 58], E: [82, 72], W: [98, 58], K: [124, 96], A: [126, 126] } } },
+  { name: 'Soulevé de terre', group: 'Dos', muscles: ['Dos', 'Fessiers', 'Ischios'], equip: 'Barre', sets: 4, reps: 5, rest: 180,
+    tips: ['Barre collée aux tibias, dos plat', 'Pousse le sol avec les jambes puis tends les hanches', 'Garde la barre près du corps tout le long'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { A: [100, 128], K: [112, 104], P: [86, 90], S: [122, 68], E: [120, 90], W: [118, 112] },
+      b: { A: [100, 128], K: [100, 98], P: [100, 68], S: [98, 30], E: [100, 52], W: [100, 74] } } },
+  { name: 'Face pull', group: 'Épaules', muscles: ['Arrière d’épaule', 'Haut du dos'], equip: 'Poulie', sets: 3, reps: 15, rest: 60,
+    tips: ['Poulie à hauteur du visage, prise corde', 'Tire vers le front en écartant les mains', 'Coudes hauts, marque un temps d’arrêt'],
+    scene: { props: '<circle class="prop" cx="182" cy="30" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [182, 30] }],
+      a: { E: [120, 34], W: [142, 34] },
+      b: { E: [86, 26], W: [104, 20] } } },
+
+  /* ---------- Épaules ---------- */
+  { name: 'Développé militaire', group: 'Épaules', muscles: ['Épaules', 'Triceps'], equip: 'Barre', sets: 4, reps: 8, rest: 90,
+    tips: ['Fessiers et abdos contractés, pas de dos creusé', 'Pousse la barre au-dessus de la tête, tête qui passe dessous', 'Redescends sous le menton en contrôle'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { E: [110, 48], W: [106, 28] },
+      b: { E: [103, 9], W: [104, -13] } } },
+  { name: 'Élévations latérales', group: 'Épaules', muscles: ['Épaules'], equip: 'Haltères', sets: 4, reps: 12, rest: 60,
+    tips: ['Coudes légèrement fléchis', 'Monte jusqu’à hauteur d’épaules, pas plus', 'Évite d’utiliser l’élan du buste'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }, { t: 'db', at: 'W2' }],
+      a: { K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [94, 52], W: [92, 74], E2: [106, 52], W2: [108, 74] },
+      b: { K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [80, 34], W: [58, 34], E2: [120, 34], W2: [142, 34] } } },
+  { name: 'Développé haltères assis', group: 'Épaules', muscles: ['Épaules', 'Triceps'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
+    tips: ['Dos bien calé contre le dossier', 'Haltères à hauteur des oreilles au départ', 'Pousse vers le haut sans verrouiller les coudes'],
+    scene: { props: '<line class="prop" x1="82" y1="40" x2="86" y2="100"/>' + SEAT(80, 100, 34), moving: [{ t: 'db', at: 'W' }],
+      a: { P: [94, 96], S: [94, 58], E: [106, 74], W: [104, 52], K: [122, 96], A: [124, 126] },
+      b: { P: [94, 96], S: [94, 58], E: [98, 36], W: [100, 14], K: [122, 96], A: [124, 126] } } },
+
+  /* ---------- Bras ---------- */
+  { name: 'Curl haltères', group: 'Bras', muscles: ['Biceps'], equip: 'Haltères', sets: 4, reps: 10, rest: 60,
+    tips: ['Coudes collés au corps', 'Monte en tournant le poignet (paume vers le haut)', 'Descends lentement, bras presque tendu'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }],
+      a: { E: [102, 52], W: [104, 74] },
+      b: { E: [102, 52], W: [118, 36] } } },
+  { name: 'Curl barre', group: 'Bras', muscles: ['Biceps'], equip: 'Barre', sets: 3, reps: 10, rest: 60,
+    tips: ['Prise largeur d’épaules, paumes vers le haut', 'Ne recule pas les épaules pour tricher', 'Contrôle la descente'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { E: [102, 52], W: [104, 74] },
+      b: { E: [102, 52], W: [118, 36] } } },
+  { name: 'Extensions triceps poulie', group: 'Bras', muscles: ['Triceps'], equip: 'Poulie', sets: 4, reps: 12, rest: 60,
+    tips: ['Coudes fixes, collés au buste', 'Pousse jusqu’à l’extension complète', 'Remonte sans décoller les coudes'],
+    scene: { props: '<circle class="prop" cx="120" cy="-20" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [120, -20] }, { t: 'handle', at: 'W' }],
+      a: { S: [102, 30], E: [104, 52], W: [120, 40] },
+      b: { S: [102, 30], E: [104, 52], W: [108, 74] } } },
+  { name: 'Barre au front', group: 'Bras', muscles: ['Triceps'], equip: 'Barre', sets: 3, reps: 10, rest: 60,
+    tips: ['Bras verticaux, seuls les avant-bras bougent', 'Descends la barre vers le front ou juste derrière', 'Garde les coudes serrés'],
+    scene: { props: BENCH, moving: [{ t: 'plate', at: 'W' }],
+      a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [64, 54] },
+      b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [46, 66] } } },
+
+  /* ---------- Jambes ---------- */
+  { name: 'Squat', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Barre', sets: 4, reps: 6, rest: 150,
+    tips: ['Pieds largeur d’épaules, pointes légèrement ouvertes', 'Descends en poussant les hanches en arrière, dos droit', 'Genoux dans l’axe des pieds, remonte en poussant le sol'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { E: [86, 44], W: [98, 28] },
+      b: { A: [100, 128], K: [124, 104], P: [96, 96], S: [112, 62], E: [96, 76], W: [110, 60] } } },
+  { name: 'Soulevé de terre roumain', group: 'Jambes', muscles: ['Ischios', 'Fessiers', 'Lombaires'], equip: 'Barre', sets: 3, reps: 8, rest: 120,
+    tips: ['Genoux légèrement fléchis et fixes', 'Pousse les hanches en arrière, barre le long des cuisses', 'Remonte en contractant les fessiers'],
+    scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
+      a: { W: [102, 74], E: [101, 52] },
+      b: { K: [106, 100], P: [88, 72], S: [124, 52], E: [126, 74], W: [126, 96] } } },
+  { name: 'Presse à cuisses', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Machine', sets: 3, reps: 12, rest: 90,
+    tips: ['Bas du dos plaqué contre le dossier', 'Descends jusqu’à 90° aux genoux', 'Ne verrouille pas les genoux en haut'],
+    scene: { props: '<line class="prop" x1="38" y1="62" x2="76" y2="104"/><line class="prop" x1="76" y1="104" x2="100" y2="104"/><line class="prop" x1="88" y1="104" x2="88" y2="130"/>', moving: [{ t: 'foot', at: 'A' }],
+      a: { P: [80, 100], S: [52, 72], E: [62, 92], W: [80, 98], K: [98, 72], A: [124, 82] },
+      b: { P: [80, 100], S: [52, 72], E: [62, 92], W: [80, 98], K: [108, 80], A: [134, 58] } } },
+  { name: 'Fentes marchées', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
+    tips: ['Grand pas en avant, buste droit', 'Genou arrière qui frôle le sol', 'Pousse sur le talon avant pour te relever'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }],
+      a: { S: [100, 30], P: [100, 68], E: [101, 52], W: [102, 74], K: [112, 96], A: [116, 126], K2: [92, 96], A2: [80, 124] },
+      b: { S: [100, 52], P: [100, 90], E: [101, 74], W: [102, 96], K: [126, 96], A: [128, 126], K2: [86, 116], A2: [60, 124] } } },
+  { name: 'Leg curl', group: 'Jambes', muscles: ['Ischios'], equip: 'Machine', sets: 3, reps: 12, rest: 60,
+    tips: ['Hanches plaquées sur le banc', 'Ramène les talons vers les fessiers', 'Redescends lentement'],
+    scene: { props: '<rect class="prop-fill" x="40" y="98" width="92" height="6" rx="2"/><line class="prop" x1="50" y1="104" x2="50" y2="130"/><line class="prop" x1="122" y1="104" x2="122" y2="130"/>', moving: [{ t: 'roller', at: 'A' }],
+      a: { S: [60, 92], P: [100, 94], E: [50, 104], W: [42, 96], K: [128, 94], A: [156, 94] },
+      b: { S: [60, 92], P: [100, 94], E: [50, 104], W: [42, 96], K: [128, 94], A: [140, 68] } } },
+  { name: 'Leg extension', group: 'Jambes', muscles: ['Quadriceps'], equip: 'Machine', sets: 3, reps: 12, rest: 60,
+    tips: ['Dos calé, mains sur les poignées', 'Tends les jambes complètement', 'Marque un temps en haut, redescends en contrôle'],
+    scene: { props: '<line class="prop" x1="78" y1="50" x2="82" y2="100"/>' + SEAT(78, 100, 40), moving: [{ t: 'roller', at: 'A' }],
+      a: { P: [90, 96], S: [86, 58], E: [92, 78], W: [100, 96], K: [118, 96], A: [122, 126] },
+      b: { P: [90, 96], S: [86, 58], E: [92, 78], W: [100, 96], K: [118, 96], A: [146, 90] } } },
+  { name: 'Mollets debout', group: 'Jambes', muscles: ['Mollets'], equip: 'Haltères', sets: 4, reps: 15, rest: 60,
+    tips: ['Monte le plus haut possible sur la pointe des pieds', 'Marque une pause en haut', 'Descends lentement, talons bas'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }],
+      a: { T: [112, 128] },
+      b: { S: [100, 22], E: [100, 44], W: [100, 66], P: [100, 60], K: [101, 90], A: [102, 120], T: [112, 128] } } },
+  { name: 'Hip thrust', group: 'Jambes', muscles: ['Fessiers', 'Ischios'], equip: 'Barre', sets: 3, reps: 10, rest: 90,
+    tips: ['Haut du dos appuyé sur le banc', 'Pousse les hanches vers le haut en serrant les fessiers', 'Menton rentré, côtes basses'],
+    scene: { props: '<rect class="prop-fill" x="20" y="92" width="40" height="6" rx="2"/><line class="prop" x1="40" y1="98" x2="40" y2="130"/>', moving: [{ t: 'plate', at: 'W' }],
+      a: { S: [56, 90], P: [92, 112], K: [118, 92], A: [124, 126], E: [72, 104], W: [90, 106] },
+      b: { S: [56, 90], P: [96, 88], K: [124, 88], A: [124, 126], E: [74, 82], W: [94, 82] } } },
+
+  /* ---------- Abdos ---------- */
+  { name: 'Crunch', group: 'Abdos', muscles: ['Abdominaux'], equip: 'Poids du corps', sets: 3, reps: 15, rest: 45,
+    tips: ['Bas du dos au sol', 'Enroule le buste en rapprochant les côtes du bassin', 'Ne tire pas sur la nuque'],
+    scene: { props: '', moving: [],
+      a: { S: [60, 122], P: [98, 124], K: [118, 100], A: [140, 124], E: [56, 106], W: [50, 116] },
+      b: { S: [70, 104], P: [98, 124], K: [118, 100], A: [140, 124], E: [64, 88], W: [58, 98] } } },
+  { name: 'Gainage', group: 'Abdos', muscles: ['Abdominaux', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 45, rest: 45,
+    tips: ['Appui sur les avant-bras, coudes sous les épaules', 'Corps aligné, fessiers serrés', 'Respire calmement (reps = secondes)'],
+    scene: { props: '', moving: [],
+      a: { A: [40, 124], K: [70, 116], P: [100, 107], S: [136, 98], E: [138, 122], W: [160, 124] },
+      b: { A: [40, 124], K: [70, 115], P: [100, 104], S: [136, 97], E: [138, 122], W: [160, 124] } } },
+  { name: 'Relevé de jambes suspendu', group: 'Abdos', muscles: ['Abdominaux', 'Fléchisseurs de hanche'], equip: 'Barre fixe', sets: 3, reps: 12, rest: 60,
+    tips: ['Suspendu bras tendus, sans balancer', 'Monte les jambes jusqu’à l’horizontale', 'Redescends lentement'],
+    scene: { props: PULLUP, moving: [],
+      a: { W: [100, -14], E: [100, 8], S: [100, 30], P: [100, 68], K: [100, 98], A: [100, 126] },
+      b: { W: [100, -14], E: [100, 8], S: [100, 30], P: [100, 68], K: [130, 62], A: [158, 56] } } },
+];
+
+EXERCISES.forEach(ex => {
+  ex.id = ex.name;
+  ex.scene.a = pose(ex.scene.a);
+  ex.scene.b = pose(Object.assign({}, ex.scene.a, ex.scene.b));
+});
+
+const GROUPS = ['Pecs', 'Dos', 'Épaules', 'Bras', 'Jambes', 'Abdos'];
+const normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const EX_INDEX = new Map(EXERCISES.map(e => [normName(e.name), e]));
+const findExercise = name => EX_INDEX.get(normName(name)) || null;
+
+/* ---------- Rendu SVG ---------- */
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const r1 = n => Math.round(n * 10) / 10;
+
+function exerciseSvg(ex, opts = {}) {
+  const { animate = true, label = true } = opts;
+  if (!ex) {
+    return `<svg class="fig" viewBox="0 -24 200 160" aria-hidden="true"><line class="prop" x1="10" y1="130" x2="190" y2="130"/><text x="100" y="70" text-anchor="middle" class="fig-q">?</text></svg>`;
+  }
+  const { a, b, props, moving } = ex.scene;
+  const anim = animate && !REDUCED_MOTION;
+  const from = anim ? a : b; // vignette fixe : position la plus parlante (arrivée)
+  const A_ = (attr, v0, v1) => (!anim || r1(v0) === r1(v1)) ? '' :
+    `<animate attributeName="${attr}" values="${r1(v0)};${r1(v1)};${r1(v0)}" dur="2.8s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
+  const pt = (p, k) => p[k];
+  const line = (k1, k2, cls) => {
+    const p = pt(from, k1), q = pt(from, k2), p1 = pt(b, k1), q1 = pt(b, k2);
+    return `<line class="${cls}" x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}">${A_('x1', p[0], p1[0])}${A_('y1', p[1], p1[1])}${A_('x2', q[0], q1[0])}${A_('y2', q[1], q1[1])}</line>`;
+  };
+  const head = p => { const dx = p.S[0] - p.P[0], dy = p.S[1] - p.P[1], d = Math.hypot(dx, dy) || 1; return [p.S[0] + dx / d * 14, p.S[1] + dy / d * 14]; };
+  const h0 = head(from), h1 = head(b);
+  const circle = (c0, c1, r, cls) => `<circle class="${cls}" cx="${r1(c0[0])}" cy="${r1(c0[1])}" r="${r}">${A_('cx', c0[0], c1[0])}${A_('cy', c0[1], c1[1])}</circle>`;
+  const off = (p, dx, dy) => [p[0] + dx, p[1] + dy];
+  const seg = (p0a, p0b, p1a, p1b, cls) => `<line class="${cls}" x1="${r1(p0a[0])}" y1="${r1(p0a[1])}" x2="${r1(p0b[0])}" y2="${r1(p0b[1])}">${A_('x1', p0a[0], p1a[0])}${A_('y1', p0a[1], p1a[1])}${A_('x2', p0b[0], p1b[0])}${A_('y2', p0b[1], p1b[1])}</line>`;
+
+  let back = '', front = '';
+  for (const m of moving) {
+    const p0 = from[m.at], p1 = b[m.at];
+    if (m.t === 'cable') back += seg(p0, m.to, p1, m.to, 'cable');
+    else if (m.t === 'plate') front += circle(p0, p1, 11, 'weight');
+    else if (m.t === 'db') front += seg(off(p0, -7, 0), off(p0, 7, 0), off(p1, -7, 0), off(p1, 7, 0), 'db');
+    else if (m.t === 'handle') front += seg(off(p0, -12, 0), off(p0, 12, 0), off(p1, -12, 0), off(p1, 12, 0), 'handle');
+    else if (m.t === 'roller') front += circle(p0, p1, 6, 'weight');
+    else if (m.t === 'foot') back += seg(off(p0, 2, -16), off(p0, 10, 12), off(p1, 2, -16), off(p1, 10, 12), 'handle');
+  }
+  const limbs2 = [['S', 'E2'], ['E2', 'W2'], ['P', 'K2'], ['K2', 'A2']].filter(([, k]) => a[k]);
+  const body = [['P', 'K'], ['K', 'A'], ['S', 'P'], ['S', 'E'], ['E', 'W']];
+  const name = label ? `role="img" aria-label="Illustration : ${ex.name}"` : 'aria-hidden="true"';
+  return `<svg class="fig" viewBox="0 -24 200 160" ${name}>
+    <line class="floor" x1="6" y1="130" x2="194" y2="130"/>${props}${back}
+    ${limbs2.map(([k1, k2]) => line(k1, k2, 'limb limb-2')).join('')}
+    ${body.map(([k1, k2]) => line(k1, k2, 'limb')).join('')}${a.T ? line('A', 'T', 'limb foot') : ''}
+    ${circle(h0, h1, 9, 'head')}${front}
+  </svg>`;
+}

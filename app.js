@@ -64,7 +64,7 @@ function save() {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ============ État d'interface ============ */
-const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null };
+const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null, lib: { group: 'Tous', q: '', pick: false }, exId: null, addOpen: false };
 
 /* ============ Utilitaires ============ */
 const $app = document.getElementById('app');
@@ -97,6 +97,7 @@ const I = {
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
   dumbbell: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
   chart: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  book: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M12 10l-5 3M12 10l5 3M12 15l-3 6M12 15l3 6"/></svg>',
   user: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
 
@@ -246,7 +247,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function go(view, extra) { Object.assign(ui, { view }, extra || {}); render(); window.scrollTo(0, 0); }
 
 function nav(active) {
-  const items = [['home', 'Accueil', I.home], ['programs', 'Programmes', I.dumbbell], ['history', 'Historique', I.chart], ['profile', 'Profil', I.user]];
+  const items = [['home', 'Accueil', I.home], ['programs', 'Programmes', I.dumbbell], ['library', 'Exercices', I.book], ['history', 'Historique', I.chart], ['profile', 'Profil', I.user]];
   return `<nav class="nav" aria-label="Navigation principale"><div class="nav-inner">${items.map(([v, l, ic]) =>
     `<button type="button" data-go="${v}" class="${active === v ? 'active' : ''}" ${active === v ? 'aria-current="page"' : ''}>${ic}${l}</button>`).join('')}</div></nav>`;
 }
@@ -321,7 +322,7 @@ function viewEdit() {
           <label class="field"><span>Reps</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.reps" value="${esc(e.reps)}"></label>
           <label class="field"><span>Repos (s)</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.rest" value="${esc(e.rest)}"></label>
         </div></div>`).join('')}
-      <button type="button" class="dashed" data-action="ex-add">+ Ajouter un exercice</button>
+      <div class="grid2" style="gap:8px"><button type="button" class="dashed" data-action="lib-pick">+ Depuis la bibliothèque</button><button type="button" class="dashed" data-action="ex-add">+ Exercice libre</button></div>
     </div>
     <div class="stack" style="margin-top:6px">
       <button type="button" class="btn" data-action="save-program">Enregistrer</button>
@@ -330,6 +331,55 @@ function viewEdit() {
     </div>
   </main>`;
 }
+
+/* ============ Bibliothèque d'exercices ============ */
+function libMatches() {
+  const q = normName(ui.lib.q);
+  return EXERCISES.filter(e => (ui.lib.group === 'Tous' || e.group === ui.lib.group) &&
+    (!q || normName(e.name).includes(q) || e.muscles.some(m => normName(m).includes(q)) || normName(e.equip).includes(q)));
+}
+function libList() {
+  const list = libMatches();
+  if (!list.length) return '<div class="empty">Aucun exercice ne correspond.</div>';
+  return list.map(e => `<div class="row" style="gap:8px"><button type="button" class="list-item grow ex-item" data-action="open-ex" data-id="${esc(e.id)}">
+    <div class="fig-thumb">${exerciseSvg(e, { animate: false, label: false })}</div>
+    <div class="col grow"><span class="item-title">${esc(e.name)}</span><span class="item-sub">${esc(e.muscles.join(', '))} · ${esc(e.equip)}</span></div>${ui.lib.pick ? '' : I.chev}</button>
+    ${ui.lib.pick ? `<button type="button" class="icon-btn ink" aria-label="Ajouter ${esc(e.name)}" data-action="pick-ex" data-id="${esc(e.id)}">${I.plus}</button>` : ''}</div>`).join('');
+}
+function viewLibrary() {
+  const pick = ui.lib.pick;
+  const groups = ['Tous', ...GROUPS];
+  return `<main class="screen ${pick ? '' : 'with-nav'}">
+    ${pick
+      ? `<div class="between"><button type="button" class="icon-btn" aria-label="Retour au programme" data-action="pick-cancel">${I.back}</button><span class="item-title">Ajouter un exercice</span><div style="width:44px"></div></div>`
+      : '<h1 class="title-xl">Exercices</h1>'}
+    <label><span class="sr">Rechercher un exercice</span><input class="input" type="search" data-lib-q value="${esc(ui.lib.q)}" placeholder="Rechercher (nom, muscle, matériel)" autocomplete="off" enterkeyhint="search"></label>
+    <div class="tabs" role="tablist">${groups.map(g => `<button type="button" class="tab ${ui.lib.group === g ? 'active' : ''}" data-action="lib-group" data-g="${esc(g)}" aria-pressed="${ui.lib.group === g}">${esc(g)}</button>`).join('')}</div>
+    <div class="stack" id="lib-list">${libList()}</div>
+  </main>${pick ? '' : nav('library')}`;
+}
+function viewExercise() {
+  const e = findExercise(ui.exId);
+  if (!e) return viewLibrary();
+  const pick = ui.lib.pick;
+  const inProg = p => p.exercises.some(x => normName(x.name) === normName(e.name));
+  const progs = ui.addOpen && !pick ? `<div class="stack add-list">${db.programs.length ? db.programs.map(p => `<button type="button" class="list-item" data-action="add-to-prog" data-id="${p.id}">
+      <div class="badge ${pc(p.color)}">${esc(initials(p.name))}</div><div class="col grow"><span class="item-title">${esc(p.name)}</span><span class="item-sub">${p.exercises.length} exercice${p.exercises.length > 1 ? 's' : ''}${inProg(p) ? ' · déjà dedans' : ''}</span></div>${I.plus}</button>`).join('')
+      : '<div class="empty">Aucun programme.</div>'}
+      <button type="button" class="dashed" data-action="new-prog-with-ex">+ Nouveau programme avec cet exercice</button></div>` : '';
+  return `<main class="screen ${pick ? '' : 'with-nav'}">
+    <div class="between"><button type="button" class="icon-btn" aria-label="Retour" data-action="ex-back">${I.back}</button><span class="label">${esc(e.group)}</span><div style="width:44px"></div></div>
+    <div class="fig-hero">${exerciseSvg(e)}</div>
+    <h1 class="ex-title">${esc(e.name)}</h1>
+    <div class="chips">${e.muscles.map(m => `<span class="chip">${esc(m)}</span>`).join('')}<span class="chip muted">${esc(e.equip)}</span></div>
+    <div class="ex-facts"><div><b class="num">${e.sets}</b><span>séries</span></div><div><b class="num">${e.reps}</b><span>${e.name === 'Gainage' ? 'secondes' : 'reps'}</span></div><div><b class="num">${mmss(e.rest)}</b><span>repos</span></div></div>
+    <section class="stack"><h2 class="h2">Conseils</h2><ol class="tips">${e.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></section>
+    ${pick
+      ? `<button type="button" class="btn" data-action="pick-ex" data-id="${esc(e.id)}">${I.plus} Ajouter à « ${esc(ui.draft.name.trim() || 'mon programme')} »</button>`
+      : `<button type="button" class="btn ${ui.addOpen ? 'secondary' : ''}" data-action="add-open">${ui.addOpen ? 'Fermer' : I.plus + ' Ajouter à un programme'}</button>${progs}`}
+  </main>${pick ? '' : nav('library')}`;
+}
+const exEntry = e => ({ name: e.name, sets: e.sets, reps: e.reps, rest: e.rest });
 
 function viewSession() {
   const a = db.active;
@@ -367,6 +417,7 @@ function viewSession() {
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:6px"><span class="label">Exercice ${a.idx + 1} / ${a.exercises.length}</span><h1 class="ex-title">${esc(ex.name)}</h1></div>
         </div>
+        ${findExercise(ex.name) ? `<button type="button" class="fig-box session-fig" data-action="open-ex" data-id="${esc(findExercise(ex.name).id)}" aria-label="Voir la fiche de l’exercice">${exerciseSvg(findExercise(ex.name))}</button>` : ''}
         <div class="chips">
           ${best ? `<span class="chip" style="font-size:12px">${I.trophy} Record ${fmtKg(best.kg)} kg × ${best.reps}</span>` : ''}
           <span class="chip" style="font-size:12px">Repos ${mmss(ex.rest)}</span>
@@ -510,6 +561,11 @@ function viewProfile() {
       <button type="button" class="btn secondary small" data-action="export">Exporter mes données</button>
       <label class="btn secondary small" style="cursor:pointer">Importer une sauvegarde<input type="file" accept="application/json,.json" data-action="import" class="sr"></label>
     </section>
+    <section class="stack">
+      <h2 class="h2">Application</h2>
+      <div class="between"><span class="muted" style="font-size:13px">Version installée</span><span class="num" style="font-weight:700">${esc(appVersion || '—')}</span></div>
+      <button type="button" class="btn secondary small" data-action="check-update">Rechercher une mise à jour</button>
+    </section>
     <button type="button" class="btn danger small" data-action="reset">${ui.confirm === 'reset' ? 'Tout effacer, vraiment ?' : 'Réinitialiser l’application'}</button>
   </main>${nav('profile')}`;
 }
@@ -517,7 +573,7 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile };
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile, library: viewLibrary, exercise: viewExercise };
   $app.innerHTML = (views[ui.view] || viewHome)();
 }
 
@@ -553,7 +609,7 @@ function openEditor(p) {
 
 $app.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
-  if (g) { go(g.dataset.go, { confirm: null }); return; }
+  if (g) { if (g.dataset.go === 'library') ui.lib.pick = false; go(g.dataset.go, { confirm: null }); return; }
   const t = e.target.closest('[data-action]');
   if (!t || t.tagName === 'INPUT') return;
   const act = t.dataset.action, a = db.active;
@@ -601,12 +657,39 @@ $app.addEventListener('click', e => {
       break;
     }
     case 'reset': if (needConfirm('reset')) break; db = SEED(); save(); applyTheme(); go('home'); toast('Application réinitialisée'); break;
+    case 'lib-group': ui.lib.group = t.dataset.g; render(); break;
+    case 'open-ex': {
+      const from = ui.view === 'session' ? 'session' : 'library';
+      if (from === 'session') ui.lib.pick = false;
+      go('exercise', { exId: t.dataset.id, addOpen: false, exBack: from }); break;
+    }
+    case 'ex-back': go(ui.exBack === 'session' && db.active ? 'session' : 'library'); break;
+    case 'add-open': ui.addOpen = !ui.addOpen; render(); break;
+    case 'add-to-prog': {
+      const p = db.programs.find(x => x.id === t.dataset.id), e = findExercise(ui.exId);
+      if (!p || !e) break;
+      p.exercises.push(exEntry(e)); save(); ui.addOpen = false; render(); toast(`Ajouté à ${p.name}`); break;
+    }
+    case 'new-prog-with-ex': {
+      const e = findExercise(ui.exId); if (!e) break;
+      openEditor(null); ui.draft.exercises = [exEntry(e)]; ui.draft.tags = e.group; render(); break;
+    }
+    case 'lib-pick': ui.lib.pick = true; go('library'); break;
+    case 'pick-cancel': ui.lib.pick = false; go('edit'); break;
+    case 'pick-ex': {
+      const e = findExercise(t.dataset.id); if (!e || !ui.draft) break;
+      const x = ui.draft.exercises;
+      if (x.length === 1 && !x[0].name.trim()) x.length = 0;
+      x.push(exEntry(e)); ui.lib.pick = false; go('edit'); toast(`${e.name} ajouté`); break;
+    }
+    case 'check-update': checkUpdate(true); break;
     case 'theme': db.settings.theme = t.dataset.t; save(); applyTheme(); render(); break;
   }
 });
 
 $app.addEventListener('input', e => {
   const t = e.target;
+  if (t.dataset.libQ != null) { ui.lib.q = t.value; const l = $app.querySelector('#lib-list'); if (l) l.innerHTML = libList(); return; }
   if (t.dataset.set != null && db.active) {
     const s = db.active.exercises[db.active.idx].sets[Number(t.dataset.set)];
     const v = t.dataset.f === 'kg' ? parseNum(t.value) : (parseInt(t.value) || null);
@@ -645,6 +728,35 @@ $app.addEventListener('focusin', e => { if (e.target.dataset.set != null) setTim
 render();
 if (db.active) keepAwake();
 
+/* ============ Mises à jour ============ */
+// Dès qu'une nouvelle version est déployée, le service worker la télécharge
+// (à l'ouverture de l'app, au retour au premier plan, puis toutes les 15 min)
+// et un bandeau propose de recharger.
+let swReg = null, appVersion = '', updateReady = false;
+function showUpdateBar() {
+  if (updateReady) return;
+  updateReady = true;
+  const bar = document.createElement('div');
+  bar.className = 'update-bar'; bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span>Nouvelle version disponible</span><button type="button">Mettre à jour</button>';
+  bar.querySelector('button').addEventListener('click', () => location.reload());
+  document.body.appendChild(bar);
+}
+async function checkUpdate(manual) {
+  if (updateReady) { if (manual) location.reload(); return; }
+  if (!swReg) { if (manual) toast('Mise à jour indisponible dans ce navigateur'); return; }
+  try { await swReg.update(); } catch (e) { if (manual) toast('Pas de connexion'); return; }
+  if (!manual) return;
+  if (swReg.installing || swReg.waiting) toast('Téléchargement de la mise à jour…');
+  else if (!updateReady) toast('L’application est à jour');
+}
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  sw.addEventListener('message', e => { if (e.data && e.data.version) { appVersion = e.data.version.replace(/^muscu-/, ''); if (ui.view === 'profile') render(); } });
+  sw.addEventListener('controllerchange', () => { if (hadController) showUpdateBar(); sw.controller && sw.controller.postMessage('version'); });
+  if (sw.controller) sw.controller.postMessage('version');
+  window.addEventListener('load', () => sw.register('sw.js', { updateViaCache: 'none' }).then(r => { swReg = r; }).catch(() => {}));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
+  setInterval(() => checkUpdate(false), 15 * 60 * 1000);
 }
