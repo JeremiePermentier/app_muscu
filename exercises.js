@@ -40,6 +40,22 @@ const EXERCISES = [
       a: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [80, 26], W: [60, 22], E2: [120, 26], W2: [140, 22] },
       b: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [86, 46], W: [98, 58], E2: [114, 46], W2: [102, 58] } } },
 
+  { name: 'Butterfly', group: 'Pecs', muscles: ['Pecs'], equip: 'Machine (pec deck)', sets: 3, reps: 12, rest: 60,
+    tips: ['Dos plaqué au dossier, coudes à hauteur d’épaules', 'Rapproche les bras devant toi en serrant les pecs', 'Reviens lentement sans laisser les coudes partir trop loin en arrière'],
+    scene: { props: '<line class="prop" x1="56" y1="10" x2="56" y2="130"/><line class="prop" x1="144" y1="10" x2="144" y2="130"/><line class="prop" x1="56" y1="10" x2="144" y2="10"/>' + SEAT(82, 100, 36), moving: [{ t: 'pad', at: 'W', from: 'E' }, { t: 'pad', at: 'W2', from: 'E2' }],
+      a: { S: [100, 60], P: [100, 98], K: [90, 104], A: [88, 128], K2: [110, 104], A2: [112, 128], E: [78, 60], W: [78, 38], E2: [122, 60], W2: [122, 38] },
+      b: { S: [100, 60], P: [100, 98], K: [90, 104], A: [88, 128], K2: [110, 104], A2: [112, 128], E: [94, 60], W: [96, 38], E2: [106, 60], W2: [104, 38] } } },
+  { name: 'Développé couché haltères', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
+    tips: ['Omoplates serrées, pieds bien ancrés', 'Descends les haltères au niveau de la poitrine, coudes à 45°', 'Pousse en rapprochant légèrement les haltères'],
+    scene: { props: BENCH, moving: [{ t: 'db', at: 'W' }],
+      a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [64, 54] },
+      b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [46, 106], W: [62, 90] } } },
+  { name: 'Pull-over', group: 'Pecs', muscles: ['Pecs', 'Dos'], equip: 'Haltère', sets: 3, reps: 12, rest: 60,
+    tips: ['Bras presque tendus, coudes légèrement fléchis', 'Descends l’haltère derrière la tête en gardant le bassin bas', 'Ramène-le au-dessus de la poitrine sans plier les coudes'],
+    scene: { props: BENCH, moving: [{ t: 'dbv', at: 'W' }],
+      a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [62, 76], W: [62, 54] },
+      b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [41, 100], W: [20, 104] } } },
+
   /* ---------- Dos ---------- */
   { name: 'Tractions', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Barre fixe', sets: 4, reps: 8, rest: 120,
     tips: ['Prise un peu plus large que les épaules', 'Tire les coudes vers les hanches, poitrine vers la barre', 'Descends bras tendus à chaque répétition'],
@@ -72,6 +88,17 @@ const EXERCISES = [
       a: { E: [120, 34], W: [142, 34] },
       b: { E: [86, 26], W: [104, 20] } } },
 
+  { name: 'Rowing haltère', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Haltère', sets: 3, reps: 10, rest: 75,
+    tips: ['Un genou et une main sur le banc, dos plat', 'Tire l’haltère vers la hanche, coude près du corps', 'Descends bras tendu en contrôlant'],
+    scene: { props: '<rect class="prop-fill" x="54" y="98" width="76" height="6" rx="2"/><line class="prop" x1="62" y1="104" x2="62" y2="130"/><line class="prop" x1="122" y1="104" x2="122" y2="130"/>', moving: [{ t: 'dbv', at: 'W' }],
+      a: { P: [80, 80], S: [118, 80], K: [76, 104], A: [74, 128], K2: [86, 97], A2: [62, 97], E2: [122, 89], W2: [124, 97], E: [118, 102], W: [118, 124] },
+      b: { P: [80, 80], S: [118, 80], K: [76, 104], A: [74, 128], K2: [86, 97], A2: [62, 97], E2: [122, 89], W2: [124, 97], E: [100, 74], W: [108, 94] } } },
+  { name: 'Haussements d’épaules', group: 'Dos', muscles: ['Trapèzes'], equip: 'Haltères', sets: 3, reps: 15, rest: 60,
+    tips: ['Bras tendus le long du corps', 'Monte les épaules vers les oreilles', 'Tiens une seconde en haut, sans rouler les épaules'],
+    scene: { props: '', moving: [{ t: 'dbv', at: 'W' }],
+      a: { E: [101, 52], W: [102, 74] },
+      b: { S: [100, 23], E: [101, 45], W: [102, 67] } } },
+
   /* ---------- Épaules ---------- */
   { name: 'Développé militaire', group: 'Épaules', muscles: ['Épaules', 'Triceps'], equip: 'Barre', sets: 4, reps: 8, rest: 90,
     tips: ['Fessiers et abdos contractés, pas de dos creusé', 'Pousse la barre au-dessus de la tête, tête qui passe dessous', 'Redescends sous le menton en contrôle'],
@@ -88,6 +115,12 @@ const EXERCISES = [
     scene: { props: '<line class="prop" x1="82" y1="40" x2="86" y2="100"/>' + SEAT(80, 100, 34), moving: [{ t: 'db', at: 'W' }],
       a: { P: [94, 96], S: [94, 58], E: [106, 74], W: [104, 52], K: [122, 96], A: [124, 126] },
       b: { P: [94, 96], S: [94, 58], E: [98, 36], W: [100, 14], K: [122, 96], A: [124, 126] } } },
+
+  { name: 'Élévations frontales', group: 'Épaules', muscles: ['Épaules'], equip: 'Haltères', sets: 3, reps: 12, rest: 60,
+    tips: ['Bras presque tendus, buste immobile', 'Monte l’haltère devant toi jusqu’à hauteur des yeux', 'Redescends lentement'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }],
+      a: { E: [101, 52], W: [102, 74] },
+      b: { E: [122, 30], W: [144, 28] } } },
 
   /* ---------- Bras ---------- */
   { name: 'Curl haltères', group: 'Bras', muscles: ['Biceps'], equip: 'Haltères', sets: 4, reps: 10, rest: 60,
@@ -110,6 +143,22 @@ const EXERCISES = [
     scene: { props: BENCH, moving: [{ t: 'plate', at: 'W' }],
       a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [64, 54] },
       b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [64, 76], W: [46, 66] } } },
+
+  { name: 'Curl marteau', group: 'Bras', muscles: ['Biceps', 'Avant-bras'], equip: 'Haltères', sets: 3, reps: 12, rest: 60,
+    tips: ['Prise neutre, pouces vers le haut', 'Coudes collés au corps pendant toute la montée', 'Descends lentement'],
+    scene: { props: '', moving: [{ t: 'dbv', at: 'W' }],
+      a: { E: [102, 52], W: [104, 74] },
+      b: { E: [102, 52], W: [118, 36] } } },
+  { name: 'Dips sur banc', group: 'Bras', muscles: ['Triceps'], equip: 'Banc', sets: 3, reps: 12, rest: 60,
+    tips: ['Mains au bord du banc, doigts vers l’avant', 'Descends jusqu’à ce que les bras forment un angle droit', 'Garde le dos proche du banc'],
+    scene: { props: '<rect class="prop-fill" x="36" y="92" width="52" height="6" rx="2"/><line class="prop" x1="44" y1="98" x2="44" y2="130"/><line class="prop" x1="80" y1="98" x2="80" y2="130"/>', moving: [],
+      a: { S: [96, 58], E: [90, 75], W: [84, 92], P: [98, 96], K: [126, 98], A: [154, 126] },
+      b: { S: [98, 78], E: [76, 82], W: [84, 92], P: [100, 116], K: [128, 108], A: [154, 126] } } },
+  { name: 'Extension triceps à la nuque', group: 'Bras', muscles: ['Triceps'], equip: 'Haltère', sets: 3, reps: 12, rest: 60,
+    tips: ['Coudes pointés vers le plafond, près de la tête', 'Descends l’haltère derrière la nuque', 'Tends les bras sans écarter les coudes'],
+    scene: { props: '', moving: [{ t: 'db', at: 'W' }],
+      a: { E: [102, 8], W: [104, -14] },
+      b: { E: [102, 8], W: [84, 20] } } },
 
   /* ---------- Jambes ---------- */
   { name: 'Squat', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Barre', sets: 4, reps: 6, rest: 150,
@@ -153,6 +202,17 @@ const EXERCISES = [
       a: { S: [56, 90], P: [92, 112], K: [118, 92], A: [124, 126], E: [72, 104], W: [90, 106] },
       b: { S: [56, 90], P: [96, 88], K: [124, 88], A: [124, 126], E: [74, 82], W: [94, 82] } } },
 
+  { name: 'Fentes bulgares', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
+    tips: ['Pied arrière posé sur le banc, pied avant loin devant', 'Descends à la verticale, buste droit', 'Pousse sur le talon avant pour remonter'],
+    scene: { props: '<rect class="prop-fill" x="28" y="96" width="40" height="6" rx="2"/><line class="prop" x1="48" y1="102" x2="48" y2="130"/>', moving: [{ t: 'dbv', at: 'W' }],
+      a: { S: [100, 30], P: [100, 68], E: [101, 52], W: [102, 74], K: [116, 96], A: [116, 128], K2: [86, 92], A2: [62, 96] },
+      b: { S: [100, 54], P: [100, 92], E: [101, 76], W: [102, 98], K: [126, 100], A: [122, 128], K2: [80, 116], A2: [62, 96] } } },
+  { name: 'Goblet squat', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Haltère', sets: 3, reps: 12, rest: 90,
+    tips: ['Haltère tenu contre la poitrine, coudes vers le bas', 'Descends entre tes talons, buste droit', 'Remonte en poussant le sol'],
+    scene: { props: '', moving: [{ t: 'dbv', at: 'W' }],
+      a: { E: [104, 50], W: [114, 40] },
+      b: { A: [100, 128], K: [124, 104], P: [96, 96], S: [110, 60], E: [114, 80], W: [124, 70] } } },
+
   /* ---------- Abdos ---------- */
   { name: 'Crunch', group: 'Abdos', muscles: ['Abdominaux'], equip: 'Poids du corps', sets: 3, reps: 15, rest: 45,
     tips: ['Bas du dos au sol', 'Enroule le buste en rapprochant les côtes du bassin', 'Ne tire pas sur la nuque'],
@@ -169,6 +229,11 @@ const EXERCISES = [
     scene: { props: PULLUP, moving: [],
       a: { W: [100, -14], E: [100, 8], S: [100, 30], P: [100, 68], K: [100, 98], A: [100, 126] },
       b: { W: [100, -14], E: [100, 8], S: [100, 30], P: [100, 68], K: [130, 62], A: [158, 56] } } },
+  { name: 'Roulette abdominale', group: 'Abdos', muscles: ['Abdominaux', 'Gainage'], equip: 'Roue', sets: 3, reps: 10, rest: 60,
+    tips: ['À genoux, bras tendus sous les épaules', 'Roule vers l’avant en gardant le dos plat', 'Reviens en contractant les abdos, sans creuser'],
+    scene: { props: '', moving: [{ t: 'roller', at: 'W' }],
+      a: { K: [80, 126], A: [54, 126], P: [84, 96], S: [112, 78], E: [115, 100], W: [118, 121] },
+      b: { K: [80, 126], A: [54, 126], P: [104, 110], S: [140, 102], E: [160, 111], W: [178, 121] } } },
 ];
 
 EXERCISES.forEach(ex => {
@@ -188,7 +253,7 @@ const r1 = n => Math.round(n * 10) / 10;
 
 // Segments du corps mis en couleur selon les muscles travaillés
 const MUSCLE_SEGMENTS = [
-  [/pec|epaule|dos|lombaire|abdo|gainage|flechisseur/, ['S-P']],
+  [/pec|epaule|dos|lombaire|abdo|gainage|flechisseur|trapeze/, ['S-P']],
   [/biceps|triceps/, ['S-E', 'S-E2']],
   [/quadri|ischio|fessier/, ['P-K', 'P-K2']],
   [/mollet/, ['K-A', 'K2-A2']],
@@ -263,6 +328,8 @@ function exerciseSvg(ex, opts = {}) {
     else if (m.t === 'plate') front += seg(off(p0, 0, -12), off(p0, 0, 12), off(p1, 0, -12), off(p1, 0, 12), 'plate') + circle(p0, p1, 2.5, 'bar-end');
     else if (m.t === 'db') front += seg(off(p0, -8, 0), off(p0, 8, 0), off(p1, -8, 0), off(p1, 8, 0), 'db');
     else if (m.t === 'handle') front += seg(off(p0, -12, 0), off(p0, 12, 0), off(p1, -12, 0), off(p1, 12, 0), 'handle');
+    else if (m.t === 'dbv') front += seg(off(p0, 0, -8), off(p0, 0, 8), off(p1, 0, -8), off(p1, 0, 8), 'db');
+    else if (m.t === 'pad') back += seg(from[m.from], p0, b[m.from], p1, 'pad');
     else if (m.t === 'roller') front += circle(p0, p1, 6.5, 'roller');
     else if (m.t === 'foot') back += seg(off(p0, 2, -16), off(p0, 10, 12), off(p1, 2, -16), off(p1, 10, 12), 'handle');
   }
