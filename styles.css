@@ -96,7 +96,8 @@ a { color: var(--accent-ink); }
 h1, h2, p { margin: 0; }
 svg { flex-shrink: 0; }
 
-.app { min-height: 100%; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
+/* 100vh (et non 100%) : sur iPhone en plein écran, une page plus courte que l'écran faisait remonter la barre de navigation */
+.app { min-height: 100vh; display: flex; flex-direction: column; max-width: 520px; margin: 0 auto; }
 .screen { flex: 1; display: flex; flex-direction: column; gap: 22px; padding: calc(var(--st) + 20px) 20px 24px; }
 .screen.with-nav { padding-bottom: calc(var(--sb-tight) + 92px); }
 .display, .hero-title, .ex-title, .title-xl {
@@ -174,7 +175,7 @@ svg { flex-shrink: 0; }
 .nav button.active { color: var(--nav-active-ink); background: var(--nav-active-bg); font-weight: 700; }
 
 /* Séance */
-.session { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; }
+.session { flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
 .session-head { display: flex; flex-direction: column; gap: 14px; padding: calc(var(--st) + 16px) 16px 14px; }
 .timer { font-family: var(--numf); font-size: 28px; font-weight: 700; color: var(--accent-ink); }
 .progress { display: grid; gap: 4px; }
@@ -201,7 +202,7 @@ svg { flex-shrink: 0; }
 .session-foot .icon-btn { width: 56px; height: 56px; border-radius: var(--r-btn); }
 
 /* Repos */
-.rest { flex: 1; min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; padding: calc(var(--st) + 20px) 20px calc(var(--sb-tight) + 10px); }
+.rest { flex: 1; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; padding: calc(var(--st) + 20px) 20px calc(var(--sb-tight) + 10px); }
 .ring { position: relative; width: min(300px, 78vw); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
 .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ring .track { stroke: var(--ring-track); }
