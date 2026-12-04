@@ -75,6 +75,11 @@ const EXERCISES = [
     scene: { props: '<line class="prop" x1="44" y1="62" x2="92" y2="106"/>' + SEAT(80, 104, 32) + '<circle class="prop" cx="30" cy="124" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [30, 124] }, { t: 'handle', at: 'W' }],
       a: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [54, 86], W: [68, 72] },
       b: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [78, 52], W: [86, 32] } } },
+  { name: 'Chest press', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Machine', sets: 3, reps: 10, rest: 90,
+    tips: ['Règle le siège pour que les poignées soient à hauteur du milieu des pecs', 'Dos plaqué au dossier, pousse sans verrouiller les coudes', 'Reviens lentement jusqu’à sentir l’étirement des pecs'],
+    scene: { props: '<line class="prop" x1="82" y1="40" x2="85" y2="98"/>' + SEAT(78, 98, 36) + '<line class="prop" x1="156" y1="20" x2="156" y2="130"/><line class="prop" x1="156" y1="30" x2="138" y2="30"/>', proj: true, moving: [{ t: 'dbv', at: 'W' }],
+      a: { S: [94, 58], P: [92, 96], K: [122, 96], A: [124, 128], E: [76, 64], W: [96, 61] },
+      b: { S: [94, 58], P: [92, 96], K: [122, 96], A: [124, 128], E: [114, 60], W: [134, 60] } } },
 
   /* ---------- Dos ---------- */
   { name: 'Tractions', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Barre fixe', sets: 4, reps: 8, rest: 120,
