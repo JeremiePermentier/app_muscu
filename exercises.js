@@ -170,7 +170,7 @@ const EXERCISES = [
     tips: ['Pieds largeur d’épaules, pointes légèrement ouvertes', 'Descends en poussant les hanches en arrière, dos droit', 'Genoux dans l’axe des pieds, remonte en poussant le sol'],
     scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
       a: { E: [86, 44], W: [98, 28] },
-      b: { A: [100, 128], K: [124, 104], P: [96, 96], S: [112, 62], E: [96, 76], W: [110, 60] } } },
+      b: { A: [100, 128], K: [118, 100], P: [84, 98], S: [104, 64], E: [90, 76], W: [104, 62] } } },
   { name: 'Soulevé de terre roumain', group: 'Jambes', muscles: ['Ischios', 'Fessiers', 'Lombaires'], equip: 'Barre', sets: 3, reps: 8, rest: 120,
     tips: ['Genoux légèrement fléchis et fixes', 'Pousse les hanches en arrière, barre le long des cuisses', 'Remonte en contractant les fessiers'],
     scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
@@ -216,12 +216,12 @@ const EXERCISES = [
     tips: ['Haltère tenu contre la poitrine, coudes vers le bas', 'Descends entre tes talons, buste droit', 'Remonte en poussant le sol'],
     scene: { props: '', moving: [{ t: 'dbv', at: 'W' }],
       a: { E: [104, 50], W: [114, 40] },
-      b: { A: [100, 128], K: [124, 104], P: [96, 96], S: [110, 60], E: [114, 80], W: [124, 70] } } },
+      b: { A: [100, 128], K: [120, 100], P: [86, 98], S: [100, 63], E: [110, 82], W: [120, 70] } } },
   { name: 'Front squat', group: 'Jambes', muscles: ['Quadriceps', 'Fessiers'], equip: 'Barre', sets: 4, reps: 6, rest: 150,
     tips: ['Barre posée sur l’avant des épaules, coudes hauts', 'Buste bien droit pendant la descente', 'Descends sous la parallèle si ta mobilité le permet'],
     scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
       a: { E: [118, 40], W: [108, 30] },
-      b: { A: [100, 128], K: [124, 104], P: [98, 98], S: [108, 60], E: [126, 70], W: [116, 60] } } },
+      b: { A: [100, 128], K: [120, 100], P: [86, 98], S: [100, 62], E: [118, 72], W: [108, 62] } } },
   { name: 'Good morning', group: 'Jambes', muscles: ['Ischios', 'Lombaires'], equip: 'Barre', sets: 3, reps: 10, rest: 90,
     tips: ['Barre sur le haut du dos, genoux légèrement fléchis', 'Penche le buste en poussant les hanches en arrière, dos plat', 'Remonte en contractant fessiers et ischios'],
     scene: { props: '', moving: [{ t: 'plate', at: 'W' }],
@@ -297,9 +297,24 @@ const normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[�
 const EX_INDEX = new Map(EXERCISES.map(e => [normName(e.name), e]));
 const findExercise = name => EX_INDEX.get(normName(name)) || null;
 
-/* ---------- Rendu SVG ---------- */
+/* ---------- Rendu : pictogrammes en silhouette pleine ----------
+   Chaque membre garde une longueur fixe : l'animation fait tourner les segments autour des articulations
+   (interpolation des angles) au lieu de déplacer les points en ligne droite, ce qui évitait les déformations.
+   Une main ou un pied posé au même endroit au départ et à l'arrivée reste fixe (cinématique inverse). */
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r1 = n => Math.round(n * 10) / 10;
+const fp = p => `${r1(p[0])} ${r1(p[1])}`;
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const mul = (a, k) => [a[0] * k, a[1] * k];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+const dir = t => [Math.cos(t), Math.sin(t)];
+const lerpP = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+const lerpA = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
+const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+// Vues de face (pas de pied dessiné)
+const FRONT_VIEW = new Set(['Butterfly', 'Écarté à la poulie', 'Élévations latérales', 'Adducteurs machine', 'Abducteurs machine']);
 
 // Segments du corps mis en couleur selon les muscles travaillés
 const MUSCLE_SEGMENTS = [
@@ -314,79 +329,138 @@ function hlSegments(ex) {
   return set;
 }
 
-// Cadre de la scène : englobe les deux positions, l'équipement et le décor, au format 5:4
-function sceneBox(ex) {
-  const { a, b, props, moving } = ex.scene;
-  const xs = [], ys = [];
-  const add = (x, y, r = 0) => { xs.push(x - r, x + r); ys.push(y - r, y + r); };
-  [a, b].forEach(p => {
-    Object.values(p).forEach(([x, y]) => add(x, y, 6));
-    const h = headPos(p); add(h[0], h[1], 12);
-    moving.forEach(m => { const q = p[m.at]; if (q) add(q[0], q[1], m.t === 'plate' ? 13 : 14); if (m.to) add(m.to[0], m.to[1], 5); });
+const CHAINS = [['S', 'E', 'W'], ['S', 'E2', 'W2'], ['P', 'K', 'A'], ['P', 'K2', 'A2']];
+function rig(ex) {
+  if (ex._rig) return ex._rig;
+  const { a, b } = ex.scene;
+  const L = (k1, k2) => (dist(a[k1], a[k2]) + dist(b[k1], b[k2])) / 2;
+  return (ex._rig = {
+    torso: L('P', 'S'),
+    hl: hlSegments(ex),
+    front: FRONT_VIEW.has(ex.name),
+    chains: CHAINS.filter(c => a[c[1]] && a[c[2]]).map(([k0, k1, k2]) => ({
+      k0, k1, k2, L1: L(k0, k1), L2: L(k1, k2),
+      planted: dist(a[k2], b[k2]) < 1.5,
+      side: (ca => Math.sign(ca) || 1)([cross(a[k0], a[k2], a[k1]), cross(b[k0], b[k2], b[k1])].sort((x, y) => Math.abs(y) - Math.abs(x))[0]), // sens de flexion le plus marqué
+    })),
+    footPlanted: a.T ? dist(a.T, b.T) < 1.5 : false,
   });
+}
+// Deux segments de longueurs L1, L2 reliant base à cible, coude/genou du côté « side »
+function solve2(base, target, L1, L2, side) {
+  const d = Math.max(Math.abs(L1 - L2) + 0.01, Math.min(L1 + L2 - 0.01, dist(base, target)));
+  const b0 = ang(base, target);
+  const c = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+  let mid = add(base, mul(dir(b0 + c), L1));
+  if (Math.sign(cross(base, target, mid)) !== side) mid = add(base, mul(dir(b0 - c), L1));
+  return [mid, add(mid, mul(dir(ang(mid, target)), L2))];
+}
+// Position du corps à l'instant t (0 = départ, 1 = arrivée)
+function poseAt(ex, t) {
+  const { a, b } = ex.scene, R = rig(ex), o = {};
+  o.P = lerpP(a.P, b.P, t);
+  const th = lerpA(ang(a.P, a.S), ang(b.P, b.S), t);
+  o.S = add(o.P, mul(dir(th), R.torso));
+  o.H = add(o.S, mul(dir(th), 20));
+  for (const c of R.chains) {
+    const base = o[c.k0];
+    if (c.planted) { [o[c.k1], o[c.k2]] = solve2(base, a[c.k2], c.L1, c.L2, c.side); continue; }
+    const f1 = lerpA(ang(a[c.k0], a[c.k1]), ang(b[c.k0], b[c.k1]), t);
+    const f2 = lerpA(ang(a[c.k1], a[c.k2]), ang(b[c.k1], b[c.k2]), t);
+    o[c.k1] = add(base, mul(dir(f1), c.L1));
+    o[c.k2] = add(o[c.k1], mul(dir(f2), c.L2));
+  }
+  if (a.T) o.T = R.footPlanted ? a.T : add(o.A, mul(dir(lerpA(ang(a.A, a.T), ang(b.A, b.T), t)), dist(a.A, a.T)));
+  return o;
+}
+
+// Membre effilé aux bouts arrondis (largeur w1 côté p, w2 côté q)
+function capsule(p, q, w1, w2, cls) {
+  const d = dist(p, q) || 0.01, n = [-(q[1] - p[1]) / d, (q[0] - p[0]) / d], h1 = w1 / 2, h2 = w2 / 2;
+  return `<path class="${cls}" d="M${fp(add(p, mul(n, h1)))}L${fp(add(q, mul(n, h2)))}A${h2} ${h2} 0 0 0 ${fp(add(q, mul(n, -h2)))}L${fp(add(p, mul(n, -h1)))}A${h1} ${h1} 0 0 0 ${fp(add(p, mul(n, h1)))}Z"/>`;
+}
+const WIDTH = { torso: [19, 15], thigh: [13, 9.5], shin: [9.5, 7], arm: [9, 7.5], fore: [7.5, 6], foot: [6.5, 5] };
+function bodySvg(ex, o) {
+  const R = rig(ex);
+  const part = (k1, k2, w) => capsule(o[k1], o[k2], ...WIDTH[w], R.hl.has(`${k1}-${k2}`) ? 'hl' : 'bd');
+  const foot = (k, kk) => {
+    if (R.front) return '';
+    if (k === 'A' && o.T) return capsule(o.A, o.T, ...WIDTH.foot, 'bd');
+    const s = ang(o[kk], o[k]); let f = s + Math.PI / 2; if (Math.cos(f) < 0) f = s - Math.PI / 2;
+    return capsule(o[k], add(o[k], mul(dir(f), 9)), ...WIDTH.foot, 'bd');
+  };
+  let far = '';
+  if (o.K2) far += part('P', 'K2', 'thigh') + part('K2', 'A2', 'shin') + foot('A2', 'K2');
+  if (o.E2) far += part('S', 'E2', 'arm') + part('E2', 'W2', 'fore') + `<circle class="bd" cx="${r1(o.W2[0])}" cy="${r1(o.W2[1])}" r="3.8"/>`;
+  return `<g class="far">${far}</g>${part('P', 'K', 'thigh')}${part('K', 'A', 'shin')}${foot('A', 'K')}${part('S', 'P', 'torso')}` +
+    `${part('S', 'E', 'arm')}${part('E', 'W', 'fore')}<circle class="bd" cx="${r1(o.W[0])}" cy="${r1(o.W[1])}" r="3.8"/>` +
+    `<circle class="bd" cx="${r1(o.H[0])}" cy="${r1(o.H[1])}" r="10.5"/>`;
+}
+const ln = (p, q, cls) => `<line class="${cls}" x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}"/>`;
+function frameSvg(ex, t) {
+  const o = poseAt(ex, t);
+  let back = '', front = '';
+  for (const m of ex.scene.moving) {
+    const p = o[m.at];
+    if (m.t === 'cable') back += ln(p, m.to, 'cable');
+    else if (m.t === 'pad') back += ln(o[m.from], p, 'pad');
+    else if (m.t === 'foot') back += ln(add(p, [2, -16]), add(p, [10, 12]), 'handle');
+    else if (m.t === 'plate') front += ln(add(p, [0, -12]), add(p, [0, 12]), 'plate') + `<circle class="bar-end" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.5"/>`;
+    else if (m.t === 'db') front += ln(add(p, [-8, 0]), add(p, [8, 0]), 'db');
+    else if (m.t === 'dbv') front += ln(add(p, [0, -8]), add(p, [0, 8]), 'db');
+    else if (m.t === 'handle') front += ln(add(p, [-12, 0]), add(p, [12, 0]), 'handle');
+    else if (m.t === 'roller') front += `<circle class="roller" cx="${r1(p[0])}" cy="${r1(p[1])}" r="6.5"/>`;
+  }
+  return back + bodySvg(ex, o) + front;
+}
+
+// Cadre de la scène : englobe tout le mouvement, l'équipement et le décor, au format 5:4
+function sceneBox(ex) {
+  if (ex._box) return ex._box;
+  const xs = [], ys = [];
+  const addPt = (x, y, r = 0) => { xs.push(x - r, x + r); ys.push(y - r, y + r); };
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const o = poseAt(ex, t);
+    Object.entries(o).forEach(([k, [x, y]]) => addPt(x, y, k === 'H' ? 12 : 8));
+    ex.scene.moving.forEach(m => { const q = o[m.at]; if (q) addPt(q[0], q[1], 13); if (m.to) addPt(m.to[0], m.to[1], 5); });
+  }
   const num = (s, k) => { const m = s.match(new RegExp(`\\b${k}="(-?[\\d.]+)"`)); return m ? Number(m[1]) : null; };
-  (props.match(/<(line|rect|circle)[^>]*>/g) || []).forEach(t => {
-    if (t.startsWith('<line')) { add(num(t, 'x1'), num(t, 'y1')); add(num(t, 'x2'), Math.min(num(t, 'y2'), 130)); }
-    else if (t.startsWith('<rect')) { add(num(t, 'x'), num(t, 'y')); add(num(t, 'x') + num(t, 'width'), num(t, 'y') + num(t, 'height')); }
-    else add(num(t, 'cx'), num(t, 'cy'), num(t, 'r'));
+  (ex.scene.props.match(/<(line|rect|circle)[^>]*>/g) || []).forEach(tag => {
+    if (tag.startsWith('<line')) { addPt(num(tag, 'x1'), num(tag, 'y1')); addPt(num(tag, 'x2'), Math.min(num(tag, 'y2'), 130)); }
+    else if (tag.startsWith('<rect')) { addPt(num(tag, 'x'), num(tag, 'y')); addPt(num(tag, 'x') + num(tag, 'width'), num(tag, 'y') + num(tag, 'height')); }
+    else addPt(num(tag, 'cx'), num(tag, 'cy'), num(tag, 'r'));
   });
   ys.push(134);
-  let x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 6, y0 = Math.min(...ys) - 6, y1 = Math.max(...ys);
+  const x0 = Math.min(...xs) - 6, x1 = Math.max(...xs) + 6, y0 = Math.min(...ys) - 6, y1 = Math.max(...ys);
   let w = Math.max(x1 - x0, 96), h = y1 - y0;
   if (w / h < 1.25) w = h * 1.25; else h = w / 1.25;
   const cx = (x0 + x1) / 2;
-  return [r1(cx - w / 2), r1(y1 - h), r1(w), r1(h)];
+  return (ex._box = [r1(cx - w / 2), r1(y1 - h), r1(w), r1(h)]);
 }
-function headPos(p) { const dx = p.S[0] - p.P[0], dy = p.S[1] - p.P[1], d = Math.hypot(dx, dy) || 1; return [p.S[0] + dx / d * 15, p.S[1] + dy / d * 15]; }
 
 function exerciseSvg(ex, opts = {}) {
   const { animate = true, label = true } = opts;
-  if (!ex) {
-    return `<svg class="fig" viewBox="0 -24 200 160" aria-hidden="true"><line class="floor" x1="10" y1="130" x2="190" y2="130"/><text x="100" y="80" text-anchor="middle" class="fig-q">?</text></svg>`;
-  }
-  const { a, b, props, moving } = ex.scene;
+  if (!ex) return `<svg class="fig" viewBox="0 -24 200 160" aria-hidden="true"><line class="floor" x1="10" y1="130" x2="190" y2="130"/><text x="100" y="80" text-anchor="middle" class="fig-q">?</text></svg>`;
   const anim = animate && !REDUCED_MOTION;
-  const from = anim ? a : b; // vignette fixe : position d'arrivée, avec la position de départ en filigrane
-  const hl = hlSegments(ex);
   const vb = sceneBox(ex);
-  const A_ = (attr, v0, v1) => (!anim || r1(v0) === r1(v1)) ? '' :
-    `<animate attributeName="${attr}" values="${r1(v0)};${r1(v1)};${r1(v0)}" dur="2.8s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>`;
-  const seg = (p0a, p0b, p1a, p1b, cls) => `<line class="${cls}" x1="${r1(p0a[0])}" y1="${r1(p0a[1])}" x2="${r1(p0b[0])}" y2="${r1(p0b[1])}">${A_('x1', p0a[0], p1a[0])}${A_('y1', p0a[1], p1a[1])}${A_('x2', p0b[0], p1b[0])}${A_('y2', p0b[1], p1b[1])}</line>`;
-  const circle = (c0, c1, r, cls) => `<circle class="${cls}" cx="${r1(c0[0])}" cy="${r1(c0[1])}" r="${r}">${A_('cx', c0[0], c1[0])}${A_('cy', c0[1], c1[1])}</circle>`;
-  const off = (p, dx, dy) => [p[0] + dx, p[1] + dy];
-
-  // Corps : [articulation 1, articulation 2, classe de largeur]
-  const BODY = [['P', 'K', 'thigh'], ['K', 'A', 'shin'], ['S', 'P', 'torso'], ['S', 'E', 'arm'], ['E', 'W', 'fore']];
-  const BODY2 = [['P', 'K2', 'thigh'], ['K2', 'A2', 'shin'], ['S', 'E2', 'arm'], ['E2', 'W2', 'fore']].filter(([, k]) => a[k]);
-  const limb = (pose0, pose1, [k1, k2, w], extra) => {
-    const key = `${k1}-${k2}`;
-    const cls = `limb ${w}${hl.has(key) ? ' hl' : ''}${extra}`;
-    return seg(pose0[k1], pose0[k2], pose1[k1], pose1[k2], cls);
-  };
-  const figure = (p0, p1, extra) => {
-    const back = BODY2.map(s => limb(p0, p1, s, extra + ' far')).join('');
-    const front = BODY.map(s => limb(p0, p1, s, extra)).join('');
-    const foot = a.T ? seg(p0.A, p0.T, p1.A, p1.T, 'limb foot' + extra) : '';
-    const hands = ['W', 'W2'].filter(k => a[k]).map(k => circle(p0[k], p1[k], 3.6, 'hand' + extra + (k === 'W2' ? ' far' : ''))).join('');
-    return back + front + foot + circle(headPos(p0), headPos(p1), 10, 'head' + extra) + hands;
-  };
-
-  let back = '', front = '';
-  for (const m of moving) {
-    const p0 = from[m.at], p1 = b[m.at];
-    if (m.t === 'cable') back += seg(p0, m.to, p1, m.to, 'cable');
-    else if (m.t === 'plate') front += seg(off(p0, 0, -12), off(p0, 0, 12), off(p1, 0, -12), off(p1, 0, 12), 'plate') + circle(p0, p1, 2.5, 'bar-end');
-    else if (m.t === 'db') front += seg(off(p0, -8, 0), off(p0, 8, 0), off(p1, -8, 0), off(p1, 8, 0), 'db');
-    else if (m.t === 'handle') front += seg(off(p0, -12, 0), off(p0, 12, 0), off(p1, -12, 0), off(p1, 12, 0), 'handle');
-    else if (m.t === 'dbv') front += seg(off(p0, 0, -8), off(p0, 0, 8), off(p1, 0, -8), off(p1, 0, 8), 'db');
-    else if (m.t === 'pad') back += seg(from[m.from], p0, b[m.from], p1, 'pad');
-    else if (m.t === 'roller') front += circle(p0, p1, 6.5, 'roller');
-    else if (m.t === 'foot') back += seg(off(p0, 2, -16), off(p0, 10, 12), off(p1, 2, -16), off(p1, 10, 12), 'handle');
-  }
-  const ghost = anim ? '' : `<g class="ghost">${figure(a, a, '')}</g>`;
+  // Vignette fixe : position d'arrivée, avec la position de départ en filigrane
+  const ghost = anim ? '' : `<g class="ghost">${bodySvg(ex, poseAt(ex, 0))}</g>`;
   const name = label ? `role="img" aria-label="Illustration : ${ex.name}"` : 'aria-hidden="true"';
-  return `<svg class="fig" viewBox="${vb.join(' ')}" ${name}>
-    <line class="floor" x1="${vb[0] - 20}" y1="130" x2="${vb[0] + vb[2] + 20}" y2="130"/>${props}${back}${ghost}
-    ${figure(from, b, '')}${front}
-  </svg>`;
+  return `<svg class="fig" viewBox="${vb.join(' ')}" ${name}${anim ? ` data-anim="${EXERCISES.indexOf(ex)}"` : ''}>` +
+    `<line class="floor" x1="${vb[0] - 20}" y1="130" x2="${vb[0] + vb[2] + 20}" y2="130"/>${ex.scene.props}${ghost}<g class="dyn">${frameSvg(ex, anim ? 0 : 1)}</g></svg>`;
 }
+
+/* ---------- Animation (une seule boucle pour toutes les illustrations visibles) ---------- */
+const CYCLE_MS = 2800;
+let figRaf = 0, figLast = 0;
+function figLoop(now) {
+  const els = document.querySelectorAll('svg.fig[data-anim]');
+  if (!els.length) { figRaf = 0; return; }
+  if (now - figLast > 30) { // ~30 images/s, suffisant et économe en batterie
+    figLast = now;
+    const t = 0.5 - 0.5 * Math.cos((now % CYCLE_MS) / CYCLE_MS * 2 * Math.PI);
+    els.forEach(el => { const ex = EXERCISES[Number(el.dataset.anim)]; const g = el.querySelector('.dyn'); if (ex && g) g.innerHTML = frameSvg(ex, t); });
+  }
+  figRaf = requestAnimationFrame(figLoop);
+}
+function startFigAnim() { if (!figRaf && !REDUCED_MOTION) figRaf = requestAnimationFrame(figLoop); }

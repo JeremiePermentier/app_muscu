@@ -575,6 +575,7 @@ function render() {
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
   const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile, library: viewLibrary, exercise: viewExercise };
   $app.innerHTML = (views[ui.view] || viewHome)();
+  startFigAnim();
 }
 
 /* ============ Minuteurs ============ */

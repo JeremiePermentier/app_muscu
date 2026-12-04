@@ -289,15 +289,10 @@ svg { flex-shrink: 0; }
 
 /* Illustrations d'exercices */
 .fig { display: block; width: 100%; height: 100%; overflow: hidden; --fig-hl: var(--accent); --fig-eq: var(--muted); }
-.fig .limb { stroke: var(--text); stroke-linecap: round; fill: none; }
-.fig .torso { stroke-width: 12; }
-.fig .thigh { stroke-width: 9; }
-.fig .shin, .fig .arm { stroke-width: 7.5; }
-.fig .fore, .fig .foot { stroke-width: 6.5; }
-.fig .hl { stroke: var(--fig-hl); }
-.fig .far { opacity: .38; }
-.fig .head, .fig .hand { fill: var(--text); }
-.fig .ghost { opacity: .16; }
+.fig .bd { fill: var(--text); }
+.fig .hl { fill: var(--fig-hl); }
+.fig .far { opacity: .4; }
+.fig .ghost { opacity: .14; }
 .fig .floor { stroke: var(--border-2); stroke-width: 3; stroke-linecap: round; }
 .fig .prop { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; fill: none; opacity: .6; }
 .fig .prop-fill { fill: var(--muted); opacity: .45; }
