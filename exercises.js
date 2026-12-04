@@ -23,7 +23,7 @@ const EXERCISES = [
     tips: ['Banc incliné à 30-45°', 'Descends les haltères sur les côtés du haut des pecs', 'Pousse en rapprochant les haltères sans les cogner'],
     scene: { props: '<line class="prop" x1="44" y1="62" x2="92" y2="106"/>' + SEAT(80, 104, 32), moving: [{ t: 'db', at: 'W' }],
       a: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [78, 52], W: [86, 32] },
-      b: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [52, 84], W: [68, 72] } } },
+      b: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [54, 86], W: [68, 72] } } },
   { name: 'Pompes', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 15, rest: 60,
     tips: ['Corps gainé, de la tête aux talons', 'Mains un peu plus larges que les épaules', 'Poitrine près du sol, sans creuser le dos'],
     scene: { props: '', moving: [],
@@ -42,9 +42,9 @@ const EXERCISES = [
 
   { name: 'Butterfly', group: 'Pecs', muscles: ['Pecs'], equip: 'Machine (pec deck)', sets: 3, reps: 12, rest: 60,
     tips: ['Dos plaqué au dossier, coudes à hauteur d’épaules', 'Rapproche les bras devant toi en serrant les pecs', 'Reviens lentement sans laisser les coudes partir trop loin en arrière'],
-    scene: { props: '<line class="prop" x1="56" y1="10" x2="56" y2="130"/><line class="prop" x1="144" y1="10" x2="144" y2="130"/><line class="prop" x1="56" y1="10" x2="144" y2="10"/>' + SEAT(82, 100, 36), moving: [{ t: 'pad', at: 'W', from: 'E' }, { t: 'pad', at: 'W2', from: 'E2' }],
-      a: { S: [100, 60], P: [100, 98], K: [90, 104], A: [88, 128], K2: [110, 104], A2: [112, 128], E: [78, 60], W: [78, 38], E2: [122, 60], W2: [122, 38] },
-      b: { S: [100, 60], P: [100, 98], K: [90, 104], A: [88, 128], K2: [110, 104], A2: [112, 128], E: [94, 60], W: [96, 38], E2: [106, 60], W2: [104, 38] } } },
+    scene: { props: '<line class="prop" x1="56" y1="10" x2="56" y2="130"/><line class="prop" x1="144" y1="10" x2="144" y2="130"/><line class="prop" x1="56" y1="10" x2="144" y2="10"/>' + SEAT(82, 100, 36), proj: true, moving: [{ t: 'pad', at: 'W', from: 'E' }, { t: 'pad', at: 'W2', from: 'E2' }],
+      a: { S: [100, 60], P: [100, 98], K: [90, 106], A: [88, 128], K2: [110, 106], A2: [112, 128], E: [70, 66], W: [70, 47], E2: [130, 66], W2: [130, 47] },
+      b: { S: [100, 60], P: [100, 98], K: [90, 106], A: [88, 128], K2: [110, 106], A2: [112, 128], E: [93, 69], W: [95, 50], E2: [107, 69], W2: [105, 50] } } },
   { name: 'Développé couché haltères', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Haltères', sets: 3, reps: 10, rest: 90,
     tips: ['Omoplates serrées, pieds bien ancrés', 'Descends les haltères au niveau de la poitrine, coudes à 45°', 'Pousse en rapprochant légèrement les haltères'],
     scene: { props: BENCH, moving: [{ t: 'db', at: 'W' }],
@@ -55,6 +55,26 @@ const EXERCISES = [
     scene: { props: BENCH, moving: [{ t: 'dbv', at: 'W' }],
       a: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [62, 76], W: [62, 54] },
       b: { S: [62, 98], P: [100, 98], K: [126, 94], A: [132, 126], E: [41, 100], W: [20, 104] } } },
+  { name: 'Écarté poulie basse', group: 'Pecs', muscles: ['Haut des pecs', 'Épaules'], equip: 'Poulie', sets: 3, reps: 12, rest: 60,
+    tips: ['Poulies en bas, un pas en avant, buste droit', 'Monte les mains en arc jusqu’à hauteur du haut des pecs', 'Coudes légèrement fléchis, redescends lentement'],
+    scene: { props: '<circle class="prop" cx="26" cy="124" r="4"/><circle class="prop" cx="174" cy="124" r="4"/>', proj: true, moving: [{ t: 'cable', at: 'W', to: [26, 124] }, { t: 'cable', at: 'W2', to: [174, 124] }],
+      a: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [80, 48], W: [66, 62], E2: [120, 48], W2: [134, 62] },
+      b: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [90, 46], W: [97, 36], E2: [110, 46], W2: [103, 36] } } },
+  { name: 'Crossover poulie haute', group: 'Pecs', muscles: ['Bas des pecs'], equip: 'Poulie', sets: 3, reps: 12, rest: 60,
+    tips: ['Poulies en haut, buste légèrement penché en avant', 'Descends les mains en arc et croise-les devant les hanches', 'Garde les coudes fixes et remonte sous contrôle'],
+    scene: { props: '<circle class="prop" cx="28" cy="-14" r="4"/><circle class="prop" cx="172" cy="-14" r="4"/>', proj: true, moving: [{ t: 'cable', at: 'W', to: [28, -14] }, { t: 'cable', at: 'W2', to: [172, -14] }],
+      a: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [78, 22], W: [60, 10], E2: [122, 22], W2: [140, 10] },
+      b: { S: [100, 30], P: [100, 68], K: [92, 98], A: [90, 128], K2: [108, 98], A2: [110, 128], E: [88, 50], W: [104, 70], E2: [112, 50], W2: [96, 70] } } },
+  { name: 'Développé à la poulie', group: 'Pecs', muscles: ['Pecs', 'Triceps', 'Épaules'], equip: 'Poulie', sets: 3, reps: 10, rest: 75,
+    tips: ['Dos aux poulies, un pied devant, gainé', 'Pousse les poignées devant toi à hauteur de poitrine', 'Ramène les mains près des pecs sans laisser les épaules partir en arrière'],
+    scene: { props: '<line class="prop" x1="30" y1="-4" x2="30" y2="130"/><circle class="prop" cx="34" cy="34" r="4"/>', proj: true, moving: [{ t: 'cable', at: 'W', to: [34, 34] }, { t: 'handle', at: 'W' }],
+      a: { S: [106, 32], P: [98, 68], K: [114, 98], A: [120, 128], K2: [88, 98], A2: [76, 128], E: [88, 42], W: [104, 36] },
+      b: { S: [106, 32], P: [98, 68], K: [114, 98], A: [120, 128], K2: [88, 98], A2: [76, 128], E: [126, 34], W: [146, 32] } } },
+  { name: 'Développé incliné à la poulie', group: 'Pecs', muscles: ['Haut des pecs', 'Épaules', 'Triceps'], equip: 'Poulie', sets: 3, reps: 10, rest: 75,
+    tips: ['Banc incliné entre deux poulies basses', 'Pousse vers le haut en rapprochant les mains', 'Descends jusqu’à hauteur du haut des pecs, coudes à 45°'],
+    scene: { props: '<line class="prop" x1="44" y1="62" x2="92" y2="106"/>' + SEAT(80, 104, 32) + '<circle class="prop" cx="30" cy="124" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [30, 124] }, { t: 'handle', at: 'W' }],
+      a: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [54, 86], W: [68, 72] },
+      b: { S: [64, 70], P: [92, 100], K: [120, 98], A: [124, 128], E: [78, 52], W: [86, 32] } } },
 
   /* ---------- Dos ---------- */
   { name: 'Tractions', group: 'Dos', muscles: ['Dos', 'Biceps'], equip: 'Barre fixe', sets: 4, reps: 8, rest: 120,
@@ -231,7 +251,7 @@ const EXERCISES = [
     tips: ['Le mouvement vient des hanches, pas des bras', 'Pousse les hanches vers l’avant de façon explosive', 'Laisse la kettlebell redescendre entre les jambes, dos plat'],
     scene: { props: '', moving: [{ t: 'roller', at: 'W' }],
       a: { K: [108, 102], P: [86, 76], S: [120, 56], E: [114, 78], W: [106, 98] },
-      b: { E: [120, 36], W: [142, 38] } } },
+      b: { K: [101, 98], P: [99, 68], S: [102, 30], E: [122, 33], W: [142, 36] } } },
   { name: 'Adducteurs machine', group: 'Jambes', muscles: ['Adducteurs'], equip: 'Machine', sets: 3, reps: 15, rest: 60,
     tips: ['Dos calé contre le dossier', 'Serre les jambes en contrôlant le mouvement', 'Ouvre lentement sans forcer en fin d’amplitude'],
     scene: { props: SEAT(80, 98, 40), moving: [],
@@ -314,7 +334,7 @@ const lerpA = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI
 const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 
 // Vues de face (pas de pied dessiné)
-const FRONT_VIEW = new Set(['Butterfly', 'Écarté à la poulie', 'Élévations latérales', 'Adducteurs machine', 'Abducteurs machine']);
+const FRONT_VIEW = new Set(['Butterfly', 'Écarté poulie basse', 'Crossover poulie haute', 'Écarté à la poulie', 'Élévations latérales', 'Adducteurs machine', 'Abducteurs machine']);
 
 // Segments du corps mis en couleur selon les muscles travaillés
 const MUSCLE_SEGMENTS = [
@@ -332,17 +352,27 @@ function hlSegments(ex) {
 const CHAINS = [['S', 'E', 'W'], ['S', 'E2', 'W2'], ['P', 'K', 'A'], ['P', 'K2', 'A2']];
 function rig(ex) {
   if (ex._rig) return ex._rig;
-  const { a, b } = ex.scene;
-  const L = (k1, k2) => (dist(a[k1], a[k2]) + dist(b[k1], b[k2])) / 2;
+  const { a, b } = ex.scene, front = FRONT_VIEW.has(ex.name);
+  // Vue de face : bras attachés aux épaules et jambes aux hanches, de part et d'autre du tronc
+  const offset = (k0, k1) => {
+    if (!front) return [0, 0];
+    const sx = Math.sign(a[k1][0] - a[k0][0]) || (k1.endsWith('2') ? 1 : -1);
+    return k0 === 'S' ? [sx * 8, 3] : [sx * 5, 0];
+  };
+  const L = (k1, k2, off = [0, 0]) => (dist(add(a[k1], off), a[k2]) + dist(add(b[k1], off), b[k2])) / 2;
   return (ex._rig = {
     torso: L('P', 'S'),
     hl: hlSegments(ex),
-    front: FRONT_VIEW.has(ex.name),
-    chains: CHAINS.filter(c => a[c[1]] && a[c[2]]).map(([k0, k1, k2]) => ({
-      k0, k1, k2, L1: L(k0, k1), L2: L(k1, k2),
-      planted: dist(a[k2], b[k2]) < 1.5,
-      side: (ca => Math.sign(ca) || 1)([cross(a[k0], a[k2], a[k1]), cross(b[k0], b[k2], b[k1])].sort((x, y) => Math.abs(y) - Math.abs(x))[0]), // sens de flexion le plus marqué
-    })),
+    front,
+    proj: !!ex.scene.proj,
+    chains: CHAINS.filter(c => a[c[1]] && a[c[2]]).map(([k0, k1, k2]) => {
+      const off = offset(k0, k1);
+      return {
+        k0, k1, k2, off, bk: front ? `${k0}_${k1}` : k0, L1: L(k0, k1, off), L2: L(k1, k2),
+        planted: dist(a[k2], b[k2]) < 1.5,
+        side: (ca => Math.sign(ca) || 1)([cross(add(a[k0], off), a[k2], a[k1]), cross(add(b[k0], off), b[k2], b[k1])].sort((x, y) => Math.abs(y) - Math.abs(x))[0]), // sens de flexion le plus marqué
+      };
+    }),
     footPlanted: a.T ? dist(a.T, b.T) < 1.5 : false,
   });
 }
@@ -363,8 +393,14 @@ function poseAt(ex, t) {
   o.S = add(o.P, mul(dir(th), R.torso));
   o.H = add(o.S, mul(dir(th), 20));
   for (const c of R.chains) {
-    const base = o[c.k0];
+    const base = o[c.bk] = add(o[c.k0], c.off);
     if (c.planted) { [o[c.k1], o[c.k2]] = solve2(base, a[c.k2], c.L1, c.L2, c.side); continue; }
+    if (R.proj) { // mouvement vers l'avant vu de face : le membre raccourcit en perspective
+      const rel = (k0, k1) => lerpP([a[k1][0] - a[k0][0], a[k1][1] - a[k0][1]], [b[k1][0] - b[k0][0], b[k1][1] - b[k0][1]], t);
+      o[c.k1] = add(base, add(rel(c.k0, c.k1), mul(c.off, -1)));
+      o[c.k2] = add(o[c.k1], rel(c.k1, c.k2));
+      continue;
+    }
     const f1 = lerpA(ang(a[c.k0], a[c.k1]), ang(b[c.k0], b[c.k1]), t);
     const f2 = lerpA(ang(a[c.k1], a[c.k2]), ang(b[c.k1], b[c.k2]), t);
     o[c.k1] = add(base, mul(dir(f1), c.L1));
@@ -382,19 +418,26 @@ function capsule(p, q, w1, w2, cls) {
 const WIDTH = { torso: [19, 15], thigh: [13, 9.5], shin: [9.5, 7], arm: [9, 7.5], fore: [7.5, 6], foot: [6.5, 5] };
 function bodySvg(ex, o) {
   const R = rig(ex);
-  const part = (k1, k2, w) => capsule(o[k1], o[k2], ...WIDTH[w], R.hl.has(`${k1}-${k2}`) ? 'hl' : 'bd');
+  // k0 = articulation du tronc (S ou P) : en vue de face, le membre part de l'épaule ou de la hanche décalée
+  const part = (k1, k2, w) => {
+    const from = R.front && (k1 === 'S' || k1 === 'P') && k2 !== 'P' && k2 !== 'S' ? o[`${k1}_${k2}`] : o[k1];
+    return capsule(from, o[k2], ...WIDTH[w], R.hl.has(`${k1}-${k2}`) ? 'hl' : 'bd');
+  };
+  const hand = k => `<circle class="bd" cx="${r1(o[k][0])}" cy="${r1(o[k][1])}" r="3.8"/>`;
+  const head = `<circle class="bd" cx="${r1(o.H[0])}" cy="${r1(o.H[1])}" r="10.5"/>`;
   const foot = (k, kk) => {
     if (R.front) return '';
     if (k === 'A' && o.T) return capsule(o.A, o.T, ...WIDTH.foot, 'bd');
     const s = ang(o[kk], o[k]); let f = s + Math.PI / 2; if (Math.cos(f) < 0) f = s - Math.PI / 2;
     return capsule(o[k], add(o[k], mul(dir(f), 9)), ...WIDTH.foot, 'bd');
   };
-  let far = '';
-  if (o.K2) far += part('P', 'K2', 'thigh') + part('K2', 'A2', 'shin') + foot('A2', 'K2');
-  if (o.E2) far += part('S', 'E2', 'arm') + part('E2', 'W2', 'fore') + `<circle class="bd" cx="${r1(o.W2[0])}" cy="${r1(o.W2[1])}" r="3.8"/>`;
-  return `<g class="far">${far}</g>${part('P', 'K', 'thigh')}${part('K', 'A', 'shin')}${foot('A', 'K')}${part('S', 'P', 'torso')}` +
-    `${part('S', 'E', 'arm')}${part('E', 'W', 'fore')}<circle class="bd" cx="${r1(o.W[0])}" cy="${r1(o.W[1])}" r="3.8"/>` +
-    `<circle class="bd" cx="${r1(o.H[0])}" cy="${r1(o.H[1])}" r="10.5"/>`;
+  const leg2 = o.K2 ? part('P', 'K2', 'thigh') + part('K2', 'A2', 'shin') + foot('A2', 'K2') : '';
+  const arm2 = o.E2 ? part('S', 'E2', 'arm') + part('E2', 'W2', 'fore') + hand('W2') : '';
+  const leg = part('P', 'K', 'thigh') + part('K', 'A', 'shin') + foot('A', 'K');
+  const arm = part('S', 'E', 'arm') + part('E', 'W', 'fore') + hand('W');
+  // Vue de face : les deux côtés sont visibles, les bras passent devant le tronc et le visage
+  if (R.front) return leg2 + leg + part('S', 'P', 'torso') + head + arm2 + arm;
+  return `<g class="far">${leg2}${arm2}</g>${leg}${part('S', 'P', 'torso')}${arm}${head}`;
 }
 const ln = (p, q, cls) => `<line class="${cls}" x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}"/>`;
 function frameSvg(ex, t) {
@@ -403,7 +446,7 @@ function frameSvg(ex, t) {
   for (const m of ex.scene.moving) {
     const p = o[m.at];
     if (m.t === 'cable') back += ln(p, m.to, 'cable');
-    else if (m.t === 'pad') back += ln(o[m.from], p, 'pad');
+    else if (m.t === 'pad') { const sh = [Math.sign(p[0] - o.S[0]) * 6.5, 0]; front += ln(add(o[m.from], sh), add(p, sh), 'pad'); } // coussin contre l'avant-bras, côté extérieur
     else if (m.t === 'foot') back += ln(add(p, [2, -16]), add(p, [10, 12]), 'handle');
     else if (m.t === 'plate') front += ln(add(p, [0, -12]), add(p, [0, 12]), 'plate') + `<circle class="bar-end" cx="${r1(p[0])}" cy="${r1(p[1])}" r="2.5"/>`;
     else if (m.t === 'db') front += ln(add(p, [-8, 0]), add(p, [8, 0]), 'db');

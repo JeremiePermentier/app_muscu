@@ -301,7 +301,7 @@ svg { flex-shrink: 0; }
 .fig .bar-end { fill: var(--text); }
 .fig .db, .fig .handle { stroke: var(--fig-eq); stroke-width: 6.5; stroke-linecap: round; }
 .fig .roller { fill: var(--fig-eq); }
-.fig .pad { stroke: var(--fig-eq); stroke-width: 13; stroke-linecap: round; opacity: .8; }
+.fig .pad { stroke: var(--fig-eq); stroke-width: 7; stroke-linecap: round; }
 [data-theme="craie"] .fig { --fig-hl: var(--accent); --fig-eq: #8C8576; }
 [data-theme="brut"] .fig { --fig-hl: #FF5FA2; --fig-eq: #6B6A66; }
 .fig-legend { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
