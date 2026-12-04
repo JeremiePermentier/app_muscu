@@ -1,5 +1,5 @@
 // Incrémente VERSION à chaque mise en ligne pour que l'iPhone récupère la nouvelle version.
-const VERSION = 'muscu-v4';
+const VERSION = 'muscu-v5';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/inter-var.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-700.woff2',
   'fonts/archivo-var.woff2', 'fonts/sora-var.woff2', 'fonts/manrope-var.woff2', 'fonts/space-grotesk-var.woff2', 'fonts/space-mono-700.woff2'];
