@@ -4,7 +4,7 @@ Application de suivi de musculation (programmes, séance en cours, minuteur de r
 
 Aucun outil de build : HTML, CSS et JavaScript sans dépendance. Les données sont stockées uniquement sur le téléphone (localStorage) : aucun serveur, aucun compte. L'app ne fait aucune requête externe, car les polices (licence SIL OFL) sont incluses dans `fonts/`.
 
-L'onglet **Exercices** propose une bibliothèque d'une quarantaine d'exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
+L'onglet **Exercices** propose une bibliothèque d'une cinquantaine d'exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
 
 Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.
 
