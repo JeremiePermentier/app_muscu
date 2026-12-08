@@ -6,6 +6,8 @@ Aucun outil de build : HTML, CSS et JavaScript sans dépendance. Les données so
 
 L'onglet **Programmes → Mon split** permet de répartir tes programmes sur la semaine (un programme ou repos pour chaque jour), à partir d'un modèle (Push Pull Legs, Full body, Haut / Bas, split classique…) ou de zéro. L'accueil propose alors la séance prévue le jour même, sinon la prochaine, et la semaine affiche le planning.
 
+Dans l'éditeur de programme, **+ Enchaîner en superset** relie un exercice au suivant : pendant la séance, tu passes de l'un à l'autre sans repos, et la pause (celle du dernier exercice du superset) ne démarre qu'à la fin du tour.
+
 L'onglet **Exercices** propose une bibliothèque d'une cinquantaine d'exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
 
 Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.

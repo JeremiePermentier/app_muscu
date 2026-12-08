@@ -205,7 +205,7 @@ const TEMPLATE_PROGRAMS = {
   'Dos': { tags: ['Dos'], color: 'blue', ex: ['Tractions', 'Rowing barre', 'Tirage vertical', 'Rowing haltère', 'Haussements d’épaules'] },
   'Jambes': { tags: ['Quadris', 'Ischios', 'Mollets'], color: 'orange', ex: ['Squat', 'Presse à cuisses', 'Soulevé de terre roumain', 'Leg extension', 'Leg curl', 'Mollets debout'] },
   'Épaules': { tags: ['Épaules'], color: 'pink', ex: ['Développé militaire', 'Élévations latérales', 'Élévations frontales', 'Face pull', 'Rowing menton'] },
-  'Bras & abdos': { tags: ['Biceps', 'Triceps', 'Abdos'], color: 'lime', ex: ['Curl barre', 'Barre au front', 'Curl marteau', 'Extensions triceps poulie', 'Crunch à la poulie', 'Relevé de jambes suspendu'] },
+  'Bras & abdos': { tags: ['Biceps', 'Triceps', 'Abdos'], color: 'lime', ex: ['Curl barre', 'Barre au front', 'Curl marteau', 'Extensions triceps poulie', 'Crunch à la poulie', 'Relevé de jambes suspendu'], ss: ['Curl barre', 'Curl marteau'] }, // supersets biceps → triceps
 };
 const SPLIT_TEMPLATES = [
   { id: 'ppl3', name: 'Push Pull Legs', sub: '3 séances · idéal pour débuter', days: ['Push', 0, 'Pull', 0, 'Legs', 0, 0] },
@@ -224,7 +224,7 @@ function splitFromTemplate(tplId) {
     const found = db.programs.find(p => normName(p.name) === normName(name)) || db.programs.find(p => normName(p.name) === normName(name + ' A'));
     if (found) return found.id;
     const def = TEMPLATE_PROGRAMS[name];
-    const p = { id: uid(), name, tags: def.tags.slice(), color: def.color, exercises: def.ex.map(findExercise).filter(Boolean).map(exEntry) };
+    const p = { id: uid(), name, tags: def.tags.slice(), color: def.color, exercises: def.ex.map(findExercise).filter(Boolean).map(e => (def.ss || []).includes(e.name) ? { ...exEntry(e), ss: true } : exEntry(e)) };
     db.programs.push(p); created++;
     return p.id;
   };
@@ -244,7 +244,7 @@ function startSession(programId) {
     exercises: p.exercises.map(e => {
       const prev = lastSetsFor(e.name) || [];
       return {
-        name: e.name, rest: e.rest, target: e.reps,
+        name: e.name, rest: e.rest, target: e.reps, ss: !!e.ss,
         sets: Array.from({ length: Math.max(1, e.sets) }, (_, i) => ({ kg: prev[i] ? prev[i].kg : (prev.length ? prev[prev.length - 1].kg : null), reps: null, done: false })),
       };
     }),
@@ -262,11 +262,41 @@ function validateSet(i) {
   // Pré-remplir la série suivante avec la même charge
   const nxt = ex.sets[i + 1];
   if (nxt && !nxt.done && nxt.kg == null) nxt.kg = s.kg;
-  const isLastOverall = a.idx === a.exercises.length - 1 && ex.sets.every(x => x.done);
-  if (!isLastOverall && ex.rest > 0) {
+  const allDone = a.exercises.every(x => x.sets.every(y => y.done));
+  const [g0, g1] = ssGroup(a.exercises, a.idx);
+  if (g1 > g0) {
+    // Superset : on passe à l'exercice suivant du même tour sans repos ; la pause vient après le dernier
+    const tgt = ssTarget(a.exercises, g0, g1);
+    if (tgt && tgt.si === i && tgt.x > a.idx) { a.idx = tgt.x; save(); render(); window.scrollTo(0, 0); toast(`Enchaîne : ${a.exercises[tgt.x].name}`); return; }
+    a.idx = tgt ? tgt.x : g1;
+    const rest = a.exercises[g1].rest;
+    if (!allDone && rest > 0) {
+      a.rest = { endsAt: Date.now() + rest * 1000, total: rest, label: `Superset · tour ${i + 1} validé` };
+      save(); unlockAudio(); go('rest');
+    } else { save(); render(); }
+    return;
+  }
+  if (!allDone && ex.rest > 0) {
     a.rest = { endsAt: Date.now() + ex.rest * 1000, total: ex.rest, label: `Série ${i + 1} validée · ${fmtKg(s.kg)} kg × ${s.reps}` };
     save(); unlockAudio(); go('rest');
   } else { save(); render(); }
+}
+
+// Indices [début, fin] du superset contenant l'exercice x (ex.ss = enchaîné avec le suivant)
+function ssGroup(list, x) {
+  let a = x, b = x;
+  while (a > 0 && list[a - 1].ss) a--;
+  while (b < list.length - 1 && list[b].ss) b++;
+  return [a, b];
+}
+// Prochaine série d'un superset : plus petit numéro de série non faite, puis premier exercice du tour
+function ssTarget(list, g0, g1) {
+  let best = null;
+  for (let x = g0; x <= g1; x++) {
+    const si = list[x].sets.findIndex(y => !y.done);
+    if (si >= 0 && (!best || si < best.si)) best = { x, si };
+  }
+  return best;
 }
 
 function nextUp() {
@@ -467,14 +497,21 @@ function viewEdit() {
     <div class="field"><span>Couleur</span><div class="row" style="gap:8px">${colorBtns}</div></div>
     <div class="stack">
       <h2 class="h2">Exercices</h2>
-      ${d.exercises.map((e, i) => `<div class="ex-edit">
+      ${d.exercises.map((e, i, all) => {
+        const linked = e.ss && i < all.length - 1, closes = !linked && i > 0 && all[i - 1].ss;
+        return `<div class="ex-edit ${linked || closes ? 'in-ss' : ''}">
+        ${linked && (i === 0 || !all[i - 1].ss) ? '<span class="ss-tag">Superset</span>' : ''}
         <div class="row" style="gap:8px"><label class="grow"><span class="sr">Nom de l’exercice ${i + 1}</span><input class="input" data-bind="ex.${i}.name" value="${esc(e.name)}" placeholder="Nom de l’exercice" autocomplete="off"></label>
         <div class="mini"><button type="button" aria-label="Monter" data-action="ex-up" data-i="${i}">${I.up}</button><button type="button" aria-label="Descendre" data-action="ex-down" data-i="${i}">${I.dn}</button><button type="button" aria-label="Supprimer" class="del" data-action="ex-del" data-i="${i}">${I.x}</button></div></div>
         <div class="grid3">
           <label class="field"><span>Séries</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.sets" value="${esc(e.sets)}"></label>
           <label class="field"><span>Reps</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.reps" value="${esc(e.reps)}"></label>
-          <label class="field"><span>Repos (s)</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.rest" value="${esc(e.rest)}"></label>
-        </div></div>`).join('')}
+          ${linked
+            ? `<div class="field"><span>Repos</span><div class="input num ss-none">Aucun</div></div>`
+            : `<label class="field"><span>${closes ? 'Repos après (s)' : 'Repos (s)'}</span><input class="input num" inputmode="numeric" data-bind="ex.${i}.rest" value="${esc(e.rest)}"></label>`}
+        </div></div>
+        ${i < all.length - 1 ? `<button type="button" class="link-btn ${linked ? 'on' : ''}" data-action="ex-link" data-i="${i}" aria-pressed="${!!linked}">${linked ? '⇣ Enchaîné sans repos · délier' : '+ Enchaîner en superset'}</button>` : ''}`;
+      }).join('')}
       <div class="grid2" style="gap:8px"><button type="button" class="dashed" data-action="lib-pick">+ Depuis la bibliothèque</button><button type="button" class="dashed" data-action="ex-add">+ Exercice libre</button></div>
     </div>
     <div class="stack" style="margin-top:6px">
@@ -541,7 +578,10 @@ function viewSession() {
   const prev = lastSetsFor(ex.name) || [];
   const best = bestFor(ex.name, null);
   const cur = ex.sets.findIndex(s => !s.done);
-  const following = a.exercises[a.idx + 1];
+  const [g0, g1] = ssGroup(a.exercises, a.idx), inSS = g1 > g0;
+  const ssNext = inSS ? (a.idx < g1 ? a.exercises[a.idx + 1] : ssTarget(a.exercises, g0, g1) && a.exercises[ssTarget(a.exercises, g0, g1).x]) : null;
+  const following = ssNext && ssNext !== ex ? ssNext : a.exercises[g1 + 1];
+  const followLabel = ssNext && ssNext !== ex ? (a.idx < g1 ? 'Enchaîne' : 'Après repos') : 'Ensuite';
   const isLast = a.idx === a.exercises.length - 1;
   const rows = ex.sets.map((s, i) => {
     const p = prev[i];
@@ -573,7 +613,8 @@ function viewSession() {
         ${findExercise(ex.name) ? `<button type="button" class="fig-box session-fig" data-action="open-ex" data-id="${esc(findExercise(ex.name).id)}" aria-label="Voir la fiche de l’exercice">${exerciseSvg(findExercise(ex.name))}</button>` : ''}
         <div class="chips">
           ${best ? `<span class="chip" style="font-size:12px">${I.trophy} Record ${fmtKg(best.kg)} kg × ${best.reps}</span>` : ''}
-          <span class="chip" style="font-size:12px">Repos ${mmss(ex.rest)}</span>
+          ${inSS ? `<span class="chip ss-chip" style="font-size:12px">Superset ${a.idx - g0 + 1}/${g1 - g0 + 1}</span>` : ''}
+          <span class="chip" style="font-size:12px">${inSS && a.idx < g1 ? 'Sans repos' : 'Repos ' + mmss(a.exercises[g1].rest)}</span>
           <span class="chip" style="font-size:12px">Objectif ${ex.target} reps</span>
         </div>
         <div class="sets-head"><span>#</span><span>Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span></span></div>
@@ -583,7 +624,7 @@ function viewSession() {
           <button type="button" class="dashed" data-action="del-set" ${ex.sets.length <= 1 ? 'disabled style="opacity:.4"' : ''}>− Série</button>
         </div>
       </section>
-      ${following ? `<div class="list-item"><span class="label">Ensuite</span><span class="grow item-title">${esc(following.name)}</span><span class="item-sub">${following.sets.length} × ${following.target}</span></div>` : ''}
+      ${following ? `<div class="list-item"><span class="label">${followLabel}</span><span class="grow item-title">${esc(following.name)}</span><span class="item-sub">${following.sets.length} × ${following.target}</span></div>` : ''}
     </main>
     <div class="session-foot">
       ${a.idx > 0 ? `<button type="button" class="icon-btn" aria-label="Exercice précédent" data-action="prev-ex">${I.back}</button>` : ''}
@@ -789,6 +830,7 @@ $app.addEventListener('click', e => {
     case 'color': ui.draft.color = t.dataset.c; render(); break;
     case 'ex-add': ui.draft.exercises.push({ name: '', sets: 3, reps: 10, rest: 90 }); render(); $app.querySelectorAll('.ex-edit .input')[(ui.draft.exercises.length - 1) * 4]?.focus(); break;
     case 'ex-del': ui.draft.exercises.splice(Number(t.dataset.i), 1); render(); break;
+    case 'ex-link': { const x = ui.draft.exercises[Number(t.dataset.i)]; x.ss = !x.ss; render(); break; }
     case 'ex-up': case 'ex-down': {
       const i = Number(t.dataset.i), j = act === 'ex-up' ? i - 1 : i + 1, x = ui.draft.exercises;
       if (j >= 0 && j < x.length) { [x[i], x[j]] = [x[j], x[i]]; render(); } break;
@@ -796,7 +838,8 @@ $app.addEventListener('click', e => {
     case 'save-program': {
       const d = ui.draft;
       if (!d.name.trim()) { toast('Donne un nom au programme'); break; }
-      const exercises = d.exercises.filter(x => x.name.trim()).map(x => ({ name: x.name.trim(), sets: Math.max(1, parseInt(x.sets) || 1), reps: Math.max(1, parseInt(x.reps) || 1), rest: Math.max(0, parseInt(x.rest) || 0) }));
+      const exercises = d.exercises.filter(x => x.name.trim()).map(x => ({ name: x.name.trim(), sets: Math.max(1, parseInt(x.sets) || 1), reps: Math.max(1, parseInt(x.reps) || 1), rest: Math.max(0, parseInt(x.rest) || 0), ...(x.ss ? { ss: true } : {}) }));
+      if (exercises.length) delete exercises[exercises.length - 1].ss; // le dernier n'a rien à quoi s'enchaîner
       const p = { id: d.id, name: d.name.trim(), tags: d.tags.split(',').map(s => s.trim()).filter(Boolean), color: d.color, exercises };
       const i = db.programs.findIndex(x => x.id === d.id);
       if (i >= 0) db.programs[i] = p; else db.programs.push(p);

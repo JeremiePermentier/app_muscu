@@ -345,3 +345,12 @@ svg { flex-shrink: 0; }
 /* Bandeau de mise à jour */
 .update-bar { position: fixed; z-index: 50; left: 12px; right: 12px; top: calc(var(--st) + 8px); max-width: 496px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; background: var(--text); color: var(--bg); border-radius: var(--r-lg); box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: 14px; font-weight: 600; }
 .update-bar button { border: 0; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; padding: 10px 14px; }
+
+/* Supersets */
+.ex-edit.in-ss { border-color: var(--accent-ink); border-width: 2px; }
+.ss-tag { align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-bg-ink); border: var(--bw) solid var(--accent-bg-border); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.ss-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.link-btn { align-self: center; height: 34px; padding: 0 14px; margin: -4px 0; border: var(--bw) dashed var(--border-2); border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; }
+.link-btn.on { border-style: solid; border-color: var(--accent-bg-border); background: var(--accent-bg); color: var(--accent-bg-ink); }
+.ss-chip { background: var(--accent-bg); color: var(--accent-bg-ink); }
+[data-theme="brut"] .ss-tag, [data-theme="brut"] .link-btn { border-radius: 0; }
