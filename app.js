@@ -5,7 +5,9 @@ const KEY = 'muscu-v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const SEED = () => ({
-  settings: { name: '', weeklyGoal: 4, theme: 'volt' },
+  settings: { name: '', weeklyGoal: 4, theme: 'volt', activeSplit: null },
+  // Split : planning de la semaine, du lundi (0) au dimanche (6) ; chaque jour = id de programme ou null (repos)
+  splits: [],
   programs: [
     { id: uid(), name: 'Push A', tags: ['Pecs', 'Épaules', 'Triceps'], color: 'lime', exercises: [
       { name: 'Développé couché', sets: 4, reps: 8, rest: 90 },
@@ -38,7 +40,7 @@ const SEED = () => ({
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return Object.assign(SEED(), JSON.parse(raw));
+    if (raw) { const d = Object.assign(SEED(), JSON.parse(raw)); d.settings = Object.assign(SEED().settings, d.settings); return d; }
   } catch (e) { /* données illisibles : on repart à zéro */ }
   return SEED();
 }
@@ -64,7 +66,7 @@ function save() {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ============ État d'interface ============ */
-const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null, lib: { group: 'Tous', q: '', pick: false }, exId: null, addOpen: false };
+const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null, lib: { group: 'Tous', q: '', pick: false }, exId: null, addOpen: false, splitDraft: null };
 
 /* ============ Utilitaires ============ */
 const $app = document.getElementById('app');
@@ -80,7 +82,14 @@ const MONTHS_S = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'ao
 const startOfDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const COLORS = ['lime', 'orange', 'blue', 'pink'];
 const pc = c => 'pc-' + (COLORS.includes(c) ? c : 'lime');
-const initials = name => { const w = String(name).trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase(); };
+// Initiales d'un programme : 1re lettre du premier et du dernier mot (« Full body C » → FC, « Haut A » → HA), sinon 1re lettre + 1re consonne (Push → PS, Pull → PL)
+const initials = name => {
+  const w = String(name).trim().split(/\s+/).filter(x => /^[\p{L}\d]/u.test(x));
+  if (!w.length) return '?';
+  if (w[1]) return (w[0][0] + w[w.length - 1][0]).toUpperCase();
+  const c = w[0].slice(1).match(/[b-df-hj-np-tv-z]/i);
+  return (w[0][0] + (c ? c[0] : w[0][1] || '')).toUpperCase();
+};
 
 const I = {
   check: (w = 3.5) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`,
@@ -150,11 +159,80 @@ function daysSince(programId) {
 function weekDays() {
   const today = startOfDay(Date.now());
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const sp = activeSplit();
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday); d.setDate(monday.getDate() + i);
     const done = db.history.some(s => startOfDay(s.start).getTime() === d.getTime());
-    return { letter: 'LMMJVSD'[i], done, today: d.getTime() === today.getTime() };
+    return { letter: 'LMMJVSD'[i], name: WEEK[i], done, today: d.getTime() === today.getTime(), plan: sp ? splitProgram(sp, i) : null };
   });
+}
+
+/* ============ Split (planning de la semaine) ============ */
+const WEEK = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const todayIdx = () => (new Date().getDay() + 6) % 7;
+const activeSplit = () => db.splits.find(s => s.id === db.settings.activeSplit) || null;
+const splitProgram = (sp, i) => db.programs.find(p => p.id === sp.days[i]) || null;
+const splitCount = sp => sp.days.filter((_, i) => splitProgram(sp, i)).length;
+
+// Séance prévue par le split actif : celle du jour, sinon la prochaine de la semaine
+function splitPlan() {
+  const sp = activeSplit();
+  if (!sp) return null;
+  const t = todayIdx(), today = splitProgram(sp, t);
+  const doneToday = db.history.some(s => startOfDay(s.start).getTime() === startOfDay(Date.now()).getTime());
+  if (today && !doneToday) return { sp, program: today, label: 'Aujourd’hui · ' + sp.name };
+  for (let k = 1; k <= 7; k++) {
+    const p = splitProgram(sp, (t + k) % 7);
+    if (p) return { sp, program: p, label: (doneToday ? 'Séance du jour faite' : 'Repos aujourd’hui') + ' · ' + (k === 1 ? 'demain' : k === 7 ? WEEK[t] + ' prochain' : WEEK[(t + k) % 7]) };
+  }
+  return { sp, program: null, label: '' };
+}
+
+// Modèles : chaque jour = nom d'un programme décrit dans TEMPLATE_PROGRAMS, ou 0 (repos)
+const TEMPLATE_PROGRAMS = {
+  'Push': { tags: ['Pecs', 'Épaules', 'Triceps'], color: 'lime', ex: ['Développé couché', 'Développé incliné haltères', 'Développé militaire', 'Élévations latérales', 'Dips', 'Extensions triceps poulie'] },
+  'Pull': { tags: ['Dos', 'Biceps'], color: 'blue', ex: ['Tractions', 'Rowing barre', 'Tirage horizontal', 'Face pull', 'Curl haltères', 'Curl marteau'] },
+  'Legs': { tags: ['Quadris', 'Ischios', 'Mollets'], color: 'orange', ex: ['Squat', 'Soulevé de terre roumain', 'Presse à cuisses', 'Leg curl', 'Leg extension', 'Mollets debout'] },
+  'Haut A': { tags: ['Pecs', 'Dos', 'Épaules', 'Bras'], color: 'lime', ex: ['Développé couché', 'Rowing barre', 'Développé militaire', 'Tirage vertical', 'Curl barre', 'Extensions triceps poulie'] },
+  'Bas A': { tags: ['Quadris', 'Ischios', 'Abdos'], color: 'orange', ex: ['Squat', 'Soulevé de terre roumain', 'Leg extension', 'Leg curl', 'Mollets debout', 'Gainage'] },
+  'Haut B': { tags: ['Pecs', 'Dos', 'Épaules', 'Bras'], color: 'blue', ex: ['Développé incliné haltères', 'Tractions', 'Développé haltères assis', 'Rowing haltère', 'Élévations latérales', 'Curl marteau'] },
+  'Bas B': { tags: ['Fessiers', 'Ischios', 'Abdos'], color: 'pink', ex: ['Soulevé de terre', 'Fentes bulgares', 'Hip thrust', 'Presse à cuisses', 'Mollets assis', 'Relevé de jambes suspendu'] },
+  'Full body A': { tags: ['Tout le corps'], color: 'lime', ex: ['Squat', 'Développé couché', 'Rowing barre', 'Développé militaire', 'Crunch'] },
+  'Full body B': { tags: ['Tout le corps'], color: 'blue', ex: ['Soulevé de terre', 'Développé incliné haltères', 'Tractions', 'Fentes marchées', 'Gainage'] },
+  'Full body C': { tags: ['Tout le corps'], color: 'orange', ex: ['Front squat', 'Dips', 'Tirage horizontal', 'Élévations latérales', 'Hip thrust'] },
+  'Pecs': { tags: ['Pecs'], color: 'lime', ex: ['Développé couché', 'Développé incliné haltères', 'Butterfly', 'Dips', 'Crossover poulie haute'] },
+  'Dos': { tags: ['Dos'], color: 'blue', ex: ['Tractions', 'Rowing barre', 'Tirage vertical', 'Rowing haltère', 'Haussements d’épaules'] },
+  'Jambes': { tags: ['Quadris', 'Ischios', 'Mollets'], color: 'orange', ex: ['Squat', 'Presse à cuisses', 'Soulevé de terre roumain', 'Leg extension', 'Leg curl', 'Mollets debout'] },
+  'Épaules': { tags: ['Épaules'], color: 'pink', ex: ['Développé militaire', 'Élévations latérales', 'Élévations frontales', 'Face pull', 'Rowing menton'] },
+  'Bras & abdos': { tags: ['Biceps', 'Triceps', 'Abdos'], color: 'lime', ex: ['Curl barre', 'Barre au front', 'Curl marteau', 'Extensions triceps poulie', 'Crunch à la poulie', 'Relevé de jambes suspendu'] },
+};
+const SPLIT_TEMPLATES = [
+  { id: 'ppl3', name: 'Push Pull Legs', sub: '3 séances · idéal pour débuter', days: ['Push', 0, 'Pull', 0, 'Legs', 0, 0] },
+  { id: 'fb3', name: 'Full body', sub: '3 séances · tout le corps à chaque fois', days: ['Full body A', 0, 'Full body B', 0, 'Full body C', 0, 0] },
+  { id: 'ul4', name: 'Haut / Bas', sub: '4 séances · force et volume', days: ['Haut A', 'Bas A', 0, 'Haut B', 'Bas B', 0, 0] },
+  { id: 'bro5', name: 'Split classique', sub: '5 séances · un groupe musculaire par jour', days: ['Pecs', 'Dos', 'Jambes', 0, 'Épaules', 'Bras & abdos', 0] },
+  { id: 'ppl6', name: 'Push Pull Legs × 2', sub: '6 séances · niveau avancé', days: ['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs', 0] },
+];
+
+// Crée le split d'un modèle ; réutilise les programmes qui portent déjà le même nom
+function splitFromTemplate(tplId) {
+  const tpl = SPLIT_TEMPLATES.find(t => t.id === tplId);
+  if (!tpl) return null;
+  let created = 0;
+  const idFor = name => {
+    const found = db.programs.find(p => normName(p.name) === normName(name)) || db.programs.find(p => normName(p.name) === normName(name + ' A'));
+    if (found) return found.id;
+    const def = TEMPLATE_PROGRAMS[name];
+    const p = { id: uid(), name, tags: def.tags.slice(), color: def.color, exercises: def.ex.map(findExercise).filter(Boolean).map(exEntry) };
+    db.programs.push(p); created++;
+    return p.id;
+  };
+  const sp = { id: uid(), name: tpl.name, days: tpl.days.map(d => d ? idFor(d) : null) };
+  db.splits.push(sp);
+  db.settings.activeSplit = sp.id;
+  save();
+  return { sp, created };
 }
 
 /* ============ Séance ============ */
@@ -261,7 +339,9 @@ function programItem(p) {
 function viewHome() {
   const now = new Date();
   const week = weekDays(), done = week.filter(d => d.done).length;
-  const p = nextProgram();
+  const plan = splitPlan();
+  const p = plan ? plan.program : nextProgram();
+  const goal = plan ? splitCount(plan.sp) : db.settings.weeklyGoal;
   const name = db.settings.name.trim();
   const others = db.programs.filter(x => !p || x.id !== p.id);
   let hero = '';
@@ -269,15 +349,21 @@ function viewHome() {
     const sets = p.exercises.reduce((n, e) => n + Number(e.sets || 0), 0);
     const mins = Math.round(p.exercises.reduce((n, e) => n + e.sets * (Number(e.rest || 0) + 45), 0) / 60);
     hero = `<section class="card hero">
-      <div class="between"><span class="label accent">Au programme</span><span class="muted" style="font-size:13px">~${mins} min</span></div>
+      <div class="between"><span class="label accent">${esc(plan ? plan.label : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
       <h1 class="hero-title">${esc(p.name)}</h1>
       ${p.tags && p.tags.length ? `<div class="chips">${p.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="stats"><div><b>${p.exercises.length}</b><span>exercices</span></div><div><b>${sets}</b><span>séries</span></div><div><b>${daysSince(p.id)}</b><span>dernière fois</span></div></div>
       <button type="button" class="btn" data-action="start" data-id="${p.id}">${I.play} Démarrer la séance</button>
     </section>`;
+  } else if (plan) {
+    hero = `<div class="empty">Ton split « ${esc(plan.sp.name)} » ne contient aucune séance.<br><button type="button" class="btn small" style="margin-top:14px" data-action="edit-split" data-id="${plan.sp.id}">Modifier le split</button></div>`;
   } else {
     hero = `<div class="empty">Aucun programme pour l’instant.<br><button type="button" class="btn small" style="margin-top:14px" data-action="new-program">Créer un programme</button></div>`;
   }
+  const dayLabel = d => `${cap(d.name)}${d.plan ? ' : ' + d.plan.name : activeSplit() ? ' : repos' : ''}${d.done ? ', séance faite' : ''}${d.today ? ' (aujourd’hui)' : ''}`;
+  const dot = d => d.done ? `<div class="dot done">${I.check()}</div>`
+    : d.plan ? `<div class="dot plan ${pc(d.plan.color)}">${esc(initials(d.plan.name))}</div>`
+    : `<div class="dot"></div>`;
   return `<main class="screen with-nav">
     <div class="between">
       <div class="row"><div class="avatar">${esc(name ? name[0].toUpperCase() : 'M')}</div>
@@ -286,8 +372,9 @@ function viewHome() {
     </div>
     ${db.active ? `<button type="button" class="resume" data-go="session"><span class="grow"><span class="label accent">Séance en cours</span><br><span class="item-title">${esc(db.active.name)}</span></span>${I.chev}</button>` : ''}
     <section class="stack">
-      <div class="between"><span class="label">Cette semaine</span><span class="muted" style="font-size:13px"><b style="color:var(--text)">${done}</b> / ${db.settings.weeklyGoal} séances</span></div>
-      <div class="week">${week.map(d => `<div class="day ${d.today ? 'today' : ''}"><span>${d.letter}</span><div class="dot ${d.done ? 'done' : ''}">${d.done ? I.check() : ''}</div></div>`).join('')}</div>
+      <div class="between"><span class="label">Cette semaine</span><span class="muted" style="font-size:13px"><b style="color:var(--text)">${done}</b> / ${goal} séances</span></div>
+      <div class="week">${week.map(d => `<div class="day ${d.today ? 'today' : ''}" role="img" aria-label="${esc(dayLabel(d))}"><span aria-hidden="true">${d.letter}</span>${dot(d)}</div>`).join('')}</div>
+      ${plan ? '' : `<button type="button" class="text-btn" style="align-self:flex-start" data-go="splits">Planifier ma semaine avec un split ›</button>`}
     </section>
     ${hero}
     ${others.length ? `<section class="stack"><div class="between"><h2 class="h2">Mes programmes</h2><button type="button" class="text-btn" data-go="programs">Tout voir</button></div>
@@ -295,11 +382,77 @@ function viewHome() {
   </main>${nav('home')}`;
 }
 
+// Les 7 jours d'un split en pastilles (initiales du programme, ou vide pour le repos)
+function splitWeek(days) {
+  const t = todayIdx();
+  return `<div class="split-week" aria-hidden="true">${days.map((id, i) => {
+    const p = db.programs.find(x => x.id === id);
+    return `<div class="split-day ${i === t ? 'today' : ''}"><span>${'LMMJVSD'[i]}</span><div class="badge ${p ? pc(p.color) : 'off'}">${p ? esc(initials(p.name)) : '–'}</div></div>`;
+  }).join('')}</div>`;
+}
+const splitSummary = sp => sp.days.map((_, i) => splitProgram(sp, i)).map((p, i) => cap(WEEK[i]) + ' : ' + (p ? p.name : 'repos')).join(', ');
+
 function viewPrograms() {
+  const sp = activeSplit();
   return `<main class="screen with-nav">
     <div class="between"><h1 class="title-xl">Programmes</h1><button type="button" class="icon-btn ink" aria-label="Nouveau programme" data-action="new-program">${I.plus}</button></div>
-    <div class="stack">${db.programs.length ? db.programs.map(programItem).join('') : '<div class="empty">Aucun programme. Appuie sur + pour en créer un.</div>'}</div>
+    <section class="stack">
+      <div class="between"><h2 class="h2">Mon split</h2><button type="button" class="text-btn" data-go="splits">${db.splits.length ? 'Gérer les splits' : 'Modèles'}</button></div>
+      ${sp ? `<button type="button" class="card split-card" data-action="edit-split" data-id="${sp.id}" aria-label="Modifier le split ${esc(sp.name)} — ${esc(splitSummary(sp))}">
+          <div class="between"><span class="item-title">${esc(sp.name)}</span><span class="item-sub">${splitCount(sp)} séance${splitCount(sp) > 1 ? 's' : ''} / sem. ${I.chev}</span></div>
+          ${splitWeek(sp.days)}</button>`
+        : `<button type="button" class="dashed" data-go="splits">+ Organiser ma semaine (split)</button>`}
+    </section>
+    <section class="stack">
+      <h2 class="h2">Mes programmes</h2>
+      ${db.programs.length ? db.programs.map(programItem).join('') : '<div class="empty">Aucun programme. Appuie sur + pour en créer un.</div>'}
+    </section>
   </main>${nav('programs')}`;
+}
+
+function viewSplits() {
+  const act = db.settings.activeSplit;
+  return `<main class="screen with-nav">
+    <div class="between"><button type="button" class="icon-btn" aria-label="Retour aux programmes" data-go="programs">${I.back}</button><span class="item-title">Splits</span><div style="width:44px"></div></div>
+    <p class="muted" style="font-size:14px;line-height:1.5">Un split répartit tes programmes sur la semaine. L’accueil te propose alors la séance prévue chaque jour.</p>
+    ${db.splits.length ? `<section class="stack"><h2 class="h2">Mes splits</h2>
+      ${db.splits.map(s => `<button type="button" class="list-item" data-action="edit-split" data-id="${s.id}" aria-label="${esc(s.name)}${s.id === act ? ', actif' : ''} — ${esc(splitSummary(s))}">
+        <div class="col grow" style="gap:10px"><div class="between"><span class="item-title">${esc(s.name)}</span>${s.id === act ? '<span class="active-tag">Actif</span>' : `<span class="item-sub">${splitCount(s)} séances</span>`}</div>${splitWeek(s.days)}</div></button>`).join('')}
+    </section>` : ''}
+    <section class="stack"><h2 class="h2">Partir d’un modèle</h2>
+      ${SPLIT_TEMPLATES.map(t => `<button type="button" class="list-item" data-action="split-tpl" data-id="${t.id}">
+        <div class="col grow" style="gap:10px"><div class="col"><span class="item-title">${esc(t.name)}</span><span class="item-sub">${esc(t.sub)}</span></div>
+        <div class="split-week" aria-hidden="true">${t.days.map((d, i) => `<div class="split-day"><span>${'LMMJVSD'[i]}</span><div class="badge ${d ? pc(TEMPLATE_PROGRAMS[d].color) : 'off'}">${d ? esc(initials(d)) : '–'}</div></div>`).join('')}</div></div>${I.plus}</button>`).join('')}
+      <button type="button" class="dashed" data-action="new-split">+ Split personnalisé</button>
+    </section>
+  </main>${nav('programs')}`;
+}
+
+function viewSplitEdit() {
+  const d = ui.splitDraft;
+  if (!d) return viewSplits();
+  const n = d.days.filter(id => db.programs.some(p => p.id === id)).length;
+  const isActive = db.settings.activeSplit === d.id;
+  return `<main class="screen">
+    <div class="between"><button type="button" class="icon-btn" aria-label="Retour" data-go="splits">${I.back}</button>
+      <span class="item-title">${d.isNew ? 'Nouveau split' : 'Modifier le split'}</span><div style="width:44px"></div></div>
+    <label class="field"><span>Nom</span><input class="input" data-sbind="name" value="${esc(d.name)}" placeholder="Push Pull Legs" autocomplete="off"></label>
+    <section class="stack">
+      <div class="between"><h2 class="h2">Semaine</h2><span class="muted" style="font-size:13px">${n} séance${n > 1 ? 's' : ''} · ${7 - n} repos</span></div>
+      ${d.days.map((id, i) => { const p = db.programs.find(x => x.id === id); return `<div class="day-row">
+        <div class="badge ${p ? pc(p.color) : 'off'}" aria-hidden="true">${p ? esc(initials(p.name)) : '–'}</div>
+        <label class="grow col" style="gap:4px"><span class="day-name">${cap(WEEK[i])}</span>
+          <span class="select-wrap"><select class="input" data-split-day="${i}">
+            <option value="">Repos</option>${db.programs.map(x => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+          </select>${I.down}</span></label></div>`; }).join('')}
+      ${db.programs.length ? '' : '<div class="empty">Crée d’abord un programme pour pouvoir le placer dans ta semaine.</div>'}
+    </section>
+    <div class="stack" style="margin-top:6px">
+      <button type="button" class="btn" data-action="save-split">${d.isNew || !isActive ? 'Enregistrer et activer' : 'Enregistrer'}</button>
+      ${d.isNew ? '' : `${isActive ? `<button type="button" class="btn secondary" data-action="deactivate-split">Désactiver ce split</button>` : ''}
+      <button type="button" class="btn danger" data-action="del-split">${ui.confirm === 'del-split' ? 'Confirmer la suppression' : 'Supprimer le split'}</button>`}
+    </div>
+  </main>`;
 }
 
 function viewEdit() {
@@ -573,7 +726,7 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile, library: viewLibrary, exercise: viewExercise };
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit };
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
 }
@@ -649,7 +802,41 @@ $app.addEventListener('click', e => {
       if (i >= 0) db.programs[i] = p; else db.programs.push(p);
       save(); go('programs'); toast('Programme enregistré'); break;
     }
-    case 'del-program': if (needConfirm('del-program')) break; db.programs = db.programs.filter(p => p.id !== ui.draft.id); save(); go('programs'); toast('Programme supprimé'); break;
+    case 'del-program': {
+      if (needConfirm('del-program')) break;
+      const id = ui.draft.id;
+      db.programs = db.programs.filter(p => p.id !== id);
+      db.splits.forEach(s => { s.days = s.days.map(x => x === id ? null : x); }); // le jour devient un jour de repos
+      save(); go('programs'); toast('Programme supprimé'); break;
+    }
+    case 'split-tpl': {
+      const r = splitFromTemplate(t.dataset.id); if (!r) break;
+      ui.splitDraft = { id: r.sp.id, isNew: false, name: r.sp.name, days: r.sp.days.slice() };
+      go('splitEdit', { confirm: null });
+      toast(r.created ? `Split activé · ${r.created} programme${r.created > 1 ? 's' : ''} créé${r.created > 1 ? 's' : ''}` : 'Split activé'); break;
+    }
+    case 'new-split': ui.splitDraft = { id: uid(), isNew: true, name: '', days: Array(7).fill(null) }; go('splitEdit', { confirm: null }); break;
+    case 'edit-split': {
+      const s = db.splits.find(x => x.id === t.dataset.id); if (!s) break;
+      ui.splitDraft = { id: s.id, isNew: false, name: s.name, days: s.days.slice() };
+      go('splitEdit', { confirm: null }); break;
+    }
+    case 'save-split': {
+      const d = ui.splitDraft;
+      if (!d.name.trim()) { toast('Donne un nom au split'); break; }
+      const s = { id: d.id, name: d.name.trim(), days: d.days.map(x => db.programs.some(p => p.id === x) ? x : null) };
+      const i = db.splits.findIndex(x => x.id === d.id);
+      if (i >= 0) db.splits[i] = s; else db.splits.push(s);
+      db.settings.activeSplit = s.id;
+      save(); go('programs'); toast('Split enregistré et activé'); break;
+    }
+    case 'deactivate-split': db.settings.activeSplit = null; save(); go('splits'); toast('Split désactivé'); break;
+    case 'del-split': {
+      if (needConfirm('del-split')) break;
+      db.splits = db.splits.filter(s => s.id !== ui.splitDraft.id);
+      if (db.settings.activeSplit === ui.splitDraft.id) db.settings.activeSplit = null;
+      save(); go('splits'); toast('Split supprimé (les programmes sont conservés)'); break;
+    }
     case 'export': {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const file = new File([blob], `muscu-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
@@ -697,6 +884,7 @@ $app.addEventListener('input', e => {
     s[t.dataset.f] = t.value.trim() === '' ? null : v;
     save(); return;
   }
+  if (t.dataset.sbind && ui.splitDraft) { ui.splitDraft.name = t.value; return; }
   if (t.dataset.bind && ui.draft) {
     const path = t.dataset.bind.split('.');
     if (path[0] === 'ex') ui.draft.exercises[Number(path[1])][path[2]] = t.value;
@@ -711,6 +899,10 @@ $app.addEventListener('input', e => {
 
 $app.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.splitDay != null && ui.splitDraft) {
+    ui.splitDraft.days[Number(t.dataset.splitDay)] = t.value || null;
+    const y = window.scrollY; render(); window.scrollTo(0, y); return;
+  }
   if (t.dataset.action !== 'import' || !t.files[0]) return;
   const r = new FileReader();
   r.onload = () => {

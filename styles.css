@@ -154,7 +154,26 @@ svg { flex-shrink: 0; }
 .day.today > span { color: var(--text); font-weight: 700; }
 .dot { width: 38px; height: 38px; border-radius: 19px; background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--on-accent); }
 .day.today .dot { border: 2px solid var(--accent-ink); }
+.dot.plan { font-family: var(--display); font-size: 14px; font-weight: 700; }
+.dot.pc-lime { background: var(--pc-lime-bg); } .dot.pc-orange { background: var(--pc-orange-bg); }
+.dot.pc-blue { background: var(--pc-blue-bg); } .dot.pc-pink { background: var(--pc-pink-bg); }
 .dot.done { background: var(--accent); border: 0 !important; }
+
+/* Split */
+.split-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.split-day { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.split-day.today > span { color: var(--text); font-weight: 700; }
+.split-day .badge { width: 100%; max-width: 40px; height: 34px; font-size: 14px; }
+.badge.off { background: var(--surface-2); color: var(--muted); }
+.split-card { text-align: left; color: var(--text); gap: 14px; padding: 16px; }
+.split-card .item-sub { display: inline-flex; align-items: center; gap: 2px; }
+.active-tag { padding: 4px 10px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-bg-ink); border: var(--bw) solid var(--accent-bg-border); font-size: 12px; font-weight: 700; }
+.day-row { display: flex; align-items: flex-end; gap: 12px; }
+.day-row > .badge { height: 48px; }
+.day-name { font-size: 12px; font-weight: 600; color: var(--muted); }
+.select-wrap { position: relative; display: block; }
+.select-wrap select { appearance: none; -webkit-appearance: none; padding-right: 42px; color: var(--text); }
+.select-wrap svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
 
 /* Carte « Au programme » */
 .hero { background: var(--hero-bg); color: var(--hero-text); border-color: var(--hero-border); }
@@ -282,6 +301,8 @@ svg { flex-shrink: 0; }
 [data-theme="brut"] .nav button:last-child { border-right: 0; }
 [data-theme="brut"] .label, [data-theme="brut"] .sets-head { font-family: 'Space Mono', ui-monospace, monospace; letter-spacing: .02em; }
 [data-theme="brut"] .set.done { border: 2px solid #111111; }
+[data-theme="brut"] .split-day .badge, [data-theme="brut"] .day-row > .badge { border: 2px solid #111111; }
+[data-theme="brut"] .active-tag { border-radius: 0; }
 
 /* Touches propres au thème Abysse : barre de navigation flottante */
 [data-theme="abysse"] .nav { left: 16px; right: 16px; bottom: var(--sb-tight); padding: 8px; border-radius: 24px; border: 0; }
