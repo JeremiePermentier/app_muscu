@@ -10,6 +10,10 @@ const pose = (o) => Object.assign({}, STAND, o);
 // Éléments fixes réutilisables
 const BENCH = '<rect class="prop-fill" x="40" y="102" width="78" height="6" rx="2"/><line class="prop" x1="48" y1="108" x2="48" y2="130"/><line class="prop" x1="110" y1="108" x2="110" y2="130"/>';
 const PULLUP = '<line class="prop" x1="54" y1="-16" x2="146" y2="-16"/><line class="prop" x1="60" y1="-16" x2="60" y2="-24"/><line class="prop" x1="140" y1="-16" x2="140" y2="-24"/>';
+// Pupitre (banc Larry Scott) : coussin incliné sous le bras, siège et pied
+const PREACHER = '<line class="prop" x1="100" y1="88" x2="100" y2="130"/><rect class="prop-fill" x="76" y="100" width="34" height="6" rx="2"/>';
+const PREACHER_PAD = '<polygon class="pad-fill" points="98,68 116,88 107,96 89,76"/>'; // dessiné entre le buste et le bras
+const PREACHER_POSE = { P: [92, 98], S: [98, 60], E: [114, 77], W: [129, 93], K: [120, 98], A: [122, 128] };
 const SEAT = (x, y, w) => `<rect class="prop-fill" x="${x}" y="${y}" width="${w}" height="6" rx="2"/><line class="prop" x1="${x + w / 2}" y1="${y + 6}" x2="${x + w / 2}" y2="130"/>`;
 
 const EXERCISES = [
@@ -179,6 +183,26 @@ const EXERCISES = [
     scene: { props: '', moving: [{ t: 'dbv', at: 'W' }],
       a: { E: [102, 52], W: [104, 74] },
       b: { E: [102, 52], W: [118, 36] } } },
+  { name: 'Curl au pupitre barre EZ', group: 'Bras', muscles: ['Biceps', 'Avant-bras'], equip: 'Barre EZ + pupitre', sets: 3, reps: 10, rest: 75,
+    tips: ['Aisselles calées en haut du pupitre, arrière des bras à plat sur le coussin', 'Descends jusqu’à bras presque tendus, sans verrouiller le coude', 'Monte sans décoller les coudes ni basculer le buste'],
+    scene: { props: PREACHER, mid: PREACHER_PAD, moving: [{ t: 'plate', at: 'W' }],
+      a: PREACHER_POSE,
+      b: { W: [110, 56] } } },
+  { name: 'Curl au pupitre haltère', group: 'Bras', muscles: ['Biceps', 'Avant-bras'], equip: 'Haltère + pupitre', sets: 3, reps: 12, rest: 60,
+    tips: ['Un bras à la fois, coude posé au bas du coussin', 'Paume vers le haut, tourne légèrement le poignet en montant', 'Descente lente sur 2 à 3 secondes'],
+    scene: { props: PREACHER, mid: PREACHER_PAD, moving: [{ t: 'db', at: 'W' }],
+      a: PREACHER_POSE,
+      b: { W: [110, 56] } } },
+  { name: 'Curl au pupitre à la poulie', group: 'Bras', muscles: ['Biceps', 'Avant-bras'], equip: 'Poulie + pupitre', sets: 3, reps: 12, rest: 60,
+    tips: ['Pupitre placé face à la poulie basse', 'Tension continue : ne laisse pas la charge se reposer en bas', 'Serre le biceps une seconde en haut'],
+    scene: { mid: PREACHER_PAD, props: PREACHER + '<circle class="prop" cx="160" cy="124" r="4"/>', moving: [{ t: 'cable', at: 'W', to: [160, 124] }, { t: 'handle', at: 'W' }],
+      a: PREACHER_POSE,
+      b: { W: [110, 56] } } },
+  { name: 'Curl au pupitre machine', group: 'Bras', muscles: ['Biceps'], equip: 'Machine', sets: 3, reps: 12, rest: 60,
+    tips: ['Règle le siège pour que les coudes soient dans l’axe de la machine', 'Pousse les poignées vers les épaules sans décoller les bras', 'Contrôle le retour, ne laisse pas les plaques se toucher'],
+    scene: { mid: PREACHER_PAD, props: PREACHER + '<circle class="prop" cx="114" cy="77" r="5"/>', moving: [{ t: 'handle', at: 'W' }],
+      a: PREACHER_POSE,
+      b: { W: [110, 56] } } },
   { name: 'Dips sur banc', group: 'Bras', muscles: ['Triceps'], equip: 'Banc', sets: 3, reps: 12, rest: 60,
     tips: ['Mains au bord du banc, doigts vers l’avant', 'Descends jusqu’à ce que les bras forment un angle droit', 'Garde le dos proche du banc'],
     scene: { props: '<rect class="prop-fill" x="36" y="92" width="52" height="6" rx="2"/><line class="prop" x1="44" y1="98" x2="44" y2="130"/><line class="prop" x1="80" y1="98" x2="80" y2="130"/>', moving: [],
@@ -467,7 +491,7 @@ function bodySvg(ex, o) {
   const arm = part('S', 'E', 'arm') + part('E', 'W', 'fore') + hand('W');
   // Vue de face : les deux côtés sont visibles, les bras passent devant le tronc et le visage
   if (R.front) return leg2 + leg + part('S', 'P', 'torso') + head + arm2 + arm;
-  return `<g class="far">${leg2}${arm2}</g>${leg}${part('S', 'P', 'torso')}${arm}${head}`;
+  return `<g class="far">${leg2}${arm2}</g>${leg}${part('S', 'P', 'torso')}${ex.scene.mid || ''}${arm}${head}`;
 }
 const ln = (p, q, cls) => `<line class="${cls}" x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(q[0])}" y2="${r1(q[1])}"/>`;
 function frameSvg(ex, t) {

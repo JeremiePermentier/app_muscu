@@ -317,6 +317,7 @@ svg { flex-shrink: 0; }
 .fig .floor { stroke: var(--border-2); stroke-width: 3; stroke-linecap: round; }
 .fig .prop { stroke: var(--muted); stroke-width: 4; stroke-linecap: round; fill: none; opacity: .6; }
 .fig .prop-fill { fill: var(--muted); opacity: .45; }
+.fig .pad-fill { fill: var(--muted); stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
 .fig .cable { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 3 3; }
 .fig .plate { stroke: var(--fig-eq); stroke-width: 9; stroke-linecap: round; }
 .fig .bar-end { fill: var(--text); }
