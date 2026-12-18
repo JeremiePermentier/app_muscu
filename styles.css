@@ -354,3 +354,11 @@ svg { flex-shrink: 0; }
 .link-btn.on { border-style: solid; border-color: var(--accent-bg-border); background: var(--accent-bg); color: var(--accent-bg-ink); }
 .ss-chip { background: var(--accent-bg); color: var(--accent-bg-ink); }
 [data-theme="brut"] .ss-tag, [data-theme="brut"] .link-btn { border-radius: 0; }
+
+/* Rappel du repos en cours (séance, accueil) */
+.rest-mini { position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--r-btn); background: var(--accent-bg); border: var(--bw) solid var(--accent-bg-border); color: var(--text); text-align: left; }
+.rest-mini > :not(.rest-mini-bar) { position: relative; }
+.rest-mini-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; transition: transform .25s linear; }
+.rest-mini-time { font-family: var(--numf); font-size: 22px; font-weight: 700; color: var(--accent-bg-ink); }
+.rest-mini.home { margin-top: 10px; }
+[data-theme="brut"] .rest-mini { border-radius: 0; }

@@ -400,7 +400,7 @@ function viewHome() {
         <div class="col"><span class="muted" style="font-size:13px">${DAYS[now.getDay()][0].toUpperCase() + DAYS[now.getDay()].slice(1)} ${now.getDate()} ${MONTHS[now.getMonth()]}</span>
         <span style="font-size:18px;font-weight:700">${name ? 'Salut ' + esc(name) : 'Salut !'}</span></div></div>
     </div>
-    ${db.active ? `<button type="button" class="resume" data-go="session"><span class="grow"><span class="label accent">Séance en cours</span><br><span class="item-title">${esc(db.active.name)}</span></span>${I.chev}</button>` : ''}
+    ${db.active ? `<button type="button" class="resume" data-go="session"><span class="grow"><span class="label accent">Séance en cours</span><br><span class="item-title">${esc(db.active.name)}</span></span>${I.chev}</button>${restMini('home')}` : ''}
     <section class="stack">
       <div class="between"><span class="label">Cette semaine</span><span class="muted" style="font-size:13px"><b style="color:var(--text)">${done}</b> / ${goal} séances</span></div>
       <div class="week">${week.map(d => `<div class="day ${d.today ? 'today' : ''}" role="img" aria-label="${esc(dayLabel(d))}"><span aria-hidden="true">${d.letter}</span>${dot(d)}</div>`).join('')}</div>
@@ -604,6 +604,7 @@ function viewSession() {
       <div class="progress" style="grid-template-columns:repeat(${a.exercises.length},minmax(0,1fr))" role="img" aria-label="Exercice ${a.idx + 1} sur ${a.exercises.length}">
         ${a.exercises.map((e, i) => `<div class="${i === a.idx ? 'cur' : e.sets.every(s => s.done) ? 'done' : ''}"></div>`).join('')}
       </div>
+      ${restMini()}
     </header>
     <main class="session-body">
       <section class="card" style="padding:18px 16px;gap:14px">
@@ -635,6 +636,17 @@ function viewSession() {
   </div>`;
 }
 
+// Rappel du repos en cours quand on a quitté l'écran de récupération : touche pour y revenir
+function restMini(cls = '') {
+  const a = db.active;
+  if (!a || !a.rest) return '';
+  const left = Math.max(0, (a.rest.endsAt - Date.now()) / 1000);
+  return `<button type="button" class="rest-mini ${cls}" data-rest-mini data-go="rest" aria-label="Repos en cours, revoir le minuteur">
+    <span class="rest-mini-bar" data-tick="rest-bar" style="transform:scaleX(${left / a.rest.total})"></span>
+    <span class="label">Repos</span><span class="grow"></span><span class="num rest-mini-time" data-tick="rest-mini">${mmss(left)}</span>${I.chev}
+  </button>`;
+}
+
 function viewRest() {
   const a = db.active;
   if (!a || !a.rest) return viewSession();
@@ -643,7 +655,7 @@ function viewRest() {
   const n = nextUp();
   return `<div class="rest">
     <div class="between">
-      <button type="button" class="icon-btn" aria-label="Revenir à la séance" data-action="skip-rest">${I.back}</button>
+      <button type="button" class="icon-btn" aria-label="Revenir à la séance (le repos continue)" data-go="session">${I.back}</button>
       <span class="rest-badge">${I.check(3)} ${esc(a.rest.label)}</span>
       <div style="width:44px"></div>
     </div>
@@ -782,12 +794,15 @@ function tick() {
     const left = (a.rest.endsAt - Date.now()) / 1000;
     if (left <= 0) {
       a.rest = null; save();
+      $app.querySelectorAll('[data-rest-mini]').forEach(el => el.remove());
       if (document.visibilityState === 'visible') beep();
       if (ui.view === 'rest') go('session');
       return;
     }
     const r = $app.querySelector('[data-tick="rest"]');
     if (r) r.textContent = mmss(left);
+    $app.querySelectorAll('[data-tick="rest-mini"]').forEach(el => { el.textContent = mmss(left); });
+    $app.querySelectorAll('[data-tick="rest-bar"]').forEach(el => { el.style.transform = `scaleX(${left / a.rest.total})`; });
     const ring = $app.querySelector('[data-tick="ring"]');
     if (ring) { const C = 2 * Math.PI * 132; ring.setAttribute('stroke-dashoffset', C * (1 - left / a.rest.total)); }
   }
