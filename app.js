@@ -236,16 +236,35 @@ function splitFromTemplate(tplId) {
 }
 
 /* ============ Séance ============ */
+// Charge suggérée (double progression) : si toutes les séries de la dernière fois ont atteint
+// l'objectif de reps, on ajoute un palier de charge ; sinon même charge, une rep de plus visée.
+function suggestFor(name, target, count) {
+  const prev = lastSetsFor(name);
+  if (!prev) return null;
+  const at = i => prev[Math.min(i, prev.length - 1)];
+  const lib = findExercise(name), equip = lib ? lib.equip : '';
+  const loaded = prev.some(p => p.kg > 0);
+  const hit = prev.length >= count && prev.every(p => p.reps >= target);
+  const inc = !hit || !loaded ? 0 : /Haltère/.test(equip) ? 2 : /Kettlebell/.test(equip) ? 4 : 2.5;
+  const sets = Array.from({ length: count }, (_, i) => {
+    const p = at(i);
+    if (inc) return { kg: p.kg > 0 ? p.kg + inc : p.kg, reps: target };
+    // Objectif pas atteint : même charge, une rep de plus (sans dépasser l'objectif) ; poids du corps réussi : une rep de plus
+    return { kg: p.kg, reps: hit && !loaded ? p.reps + 1 : p.reps >= target ? target : p.reps + 1 };
+  });
+  return { sets, inc, hit };
+}
+
 function startSession(programId) {
   const p = db.programs.find(x => x.id === programId);
   if (!p || !p.exercises.length) { toast('Ce programme n’a aucun exercice'); return; }
   db.active = {
     id: uid(), programId: p.id, name: p.name, start: Date.now(), idx: 0, rest: null,
     exercises: p.exercises.map(e => {
-      const prev = lastSetsFor(e.name) || [];
+      const n = Math.max(1, e.sets), sug = suggestFor(e.name, e.reps, n);
       return {
-        name: e.name, rest: e.rest, target: e.reps, ss: !!e.ss,
-        sets: Array.from({ length: Math.max(1, e.sets) }, (_, i) => ({ kg: prev[i] ? prev[i].kg : (prev.length ? prev[prev.length - 1].kg : null), reps: null, done: false })),
+        name: e.name, rest: e.rest, target: e.reps, ss: !!e.ss, inc: sug ? sug.inc : 0,
+        sets: Array.from({ length: n }, (_, i) => ({ kg: sug ? sug.sets[i].kg : null, reps: null, sr: sug ? sug.sets[i].reps : null, done: false })),
       };
     }),
   };
@@ -257,7 +276,7 @@ function validateSet(i) {
   if (s.done) { s.done = false; save(); render(); return; }
   const prev = lastSetsFor(ex.name) || [];
   if (s.kg == null) s.kg = prev[i] ? prev[i].kg : 0;
-  if (s.reps == null) s.reps = prev[i] ? prev[i].reps : ex.target;
+  if (s.reps == null) s.reps = s.sr != null ? s.sr : prev[i] ? prev[i].reps : ex.target;
   s.done = true;
   // Pré-remplir la série suivante avec la même charge
   const nxt = ex.sets[i + 1];
@@ -590,7 +609,7 @@ function viewSession() {
       <span class="set-n">${i + 1}</span>
       <span class="set-prev">${p ? fmtKg(p.kg) + ' × ' + p.reps : '—'}</span>
       <label style="display:flex"><span class="sr">Poids série ${i + 1}</span><input type="text" inputmode="decimal" data-set="${i}" data-f="kg" value="${s.kg == null ? '' : fmtKg(s.kg)}" placeholder="${p ? fmtKg(p.kg) : 'kg'}"></label>
-      <label style="display:flex"><span class="sr">Répétitions série ${i + 1}</span><input type="text" inputmode="numeric" data-set="${i}" data-f="reps" value="${s.reps == null ? '' : s.reps}" placeholder="${p ? p.reps : ex.target}"></label>
+      <label style="display:flex"><span class="sr">Répétitions série ${i + 1}</span><input type="text" inputmode="numeric" data-set="${i}" data-f="reps" value="${s.reps == null ? '' : s.reps}" placeholder="${s.sr != null ? s.sr : p ? p.reps : ex.target}"></label>
       <button type="button" class="check ${s.done ? 'on' : ''}" data-action="validate" data-i="${i}" aria-label="${s.done ? 'Annuler la série ' + (i + 1) : 'Valider la série ' + (i + 1)}">${s.done ? I.check() : I.check(3)}</button>
     </div>`;
   }).join('');
@@ -617,6 +636,7 @@ function viewSession() {
           ${inSS ? `<span class="chip ss-chip" style="font-size:12px">Superset ${a.idx - g0 + 1}/${g1 - g0 + 1}</span>` : ''}
           <span class="chip" style="font-size:12px">${inSS && a.idx < g1 ? 'Sans repos' : 'Repos ' + mmss(a.exercises[g1].rest)}</span>
           <span class="chip" style="font-size:12px">Objectif ${ex.target} reps</span>
+          ${ex.inc ? `<span class="chip ss-chip" style="font-size:12px">${I.up} +${fmtKg(ex.inc)} kg · objectif atteint la dernière fois</span>` : ''}
         </div>
         <div class="sets-head"><span>#</span><span>Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span></span></div>
         ${rows}
@@ -674,7 +694,7 @@ function viewRest() {
       ${n ? `<div class="list-item next-card">
         <div class="badge">${n.si + 1}</div>
         <div class="col grow"><span class="label" style="letter-spacing:.08em">Prochaine série</span><span class="item-title" style="font-size:16px">${esc(n.ex.name)}</span></div>
-        <span class="display" style="font-size:26px">${n.ex.sets[n.si].kg != null ? fmtKg(n.ex.sets[n.si].kg) + ' × ' : ''}${n.prev ? n.prev.reps : n.ex.target}</span></div>` : ''}
+        <span class="display" style="font-size:26px">${n.ex.sets[n.si].kg != null ? fmtKg(n.ex.sets[n.si].kg) + ' × ' : ''}${n.ex.sets[n.si].sr != null ? n.ex.sets[n.si].sr : n.prev ? n.prev.reps : n.ex.target}</span></div>` : ''}
       <button type="button" class="btn" data-action="skip-rest">Passer le repos</button>
     </div>
   </div>`;
@@ -829,7 +849,7 @@ $app.addEventListener('click', e => {
       if (db.active) { toast('Une séance est déjà en cours'); go('session'); break; }
       startSession(t.dataset.id); break;
     case 'validate': validateSet(Number(t.dataset.i)); break;
-    case 'add-set': { const ex = a.exercises[a.idx], l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l ? l.kg : null, reps: null, done: false }); save(); render(); break; }
+    case 'add-set': { const ex = a.exercises[a.idx], l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l ? l.kg : null, reps: null, sr: l ? l.sr : null, done: false }); save(); render(); break; }
     case 'del-set': { const ex = a.exercises[a.idx]; if (ex.sets.length > 1) { ex.sets.pop(); save(); render(); } break; }
     case 'next-ex': a.idx = Math.min(a.exercises.length - 1, a.idx + 1); save(); go('session'); break;
     case 'prev-ex': a.idx = Math.max(0, a.idx - 1); save(); go('session'); break;
