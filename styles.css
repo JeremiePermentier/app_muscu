@@ -397,3 +397,22 @@ svg { flex-shrink: 0; }
 /* Pesées */
 .weigh-row { padding: 6px 0 6px 2px; font-size: 14px; border-bottom: var(--bw) solid var(--border); }
 .icon-btn.small-x { width: 32px; height: 32px; }
+
+/* Poids : courbe, objectif, carte d'accueil */
+.wchart .wraw { fill: var(--muted); opacity: .55; }
+.wchart .goal { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .5; }
+.wlegend { display: flex; gap: 10px; align-items: center; }
+.wlegend > span { display: inline-flex; align-items: center; gap: 4px; }
+.wlegend i { display: inline-block; }
+.lg-raw { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: .7; }
+.lg-avg { width: 12px; height: 3px; border-radius: 2px; background: var(--accent-ink); }
+.lg-goal { width: 12px; border-top: 2px dashed var(--text); opacity: .5; }
+[data-theme="brut"] .lg-avg { background: #111111; }
+.wgoal { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: var(--bw) solid var(--border); }
+.wgoal-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.wgoal-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+[data-theme="brut"] .wgoal-bar, [data-theme="brut"] .wgoal-bar i { border-radius: 0; }
+[data-theme="brut"] .wgoal-bar { outline: 2px solid #111111; }
+.weigh-card.due { border-color: var(--accent-bg-border); background: var(--accent-bg); }
+.weigh-card b.accent { color: var(--accent-bg-ink); }
+.badge.off svg { display: block; }

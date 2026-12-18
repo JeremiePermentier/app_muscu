@@ -108,6 +108,7 @@ const I = {
   dumbbell: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
   chart: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   book: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M12 10l-5 3M12 10l5 3M12 15l-3 6M12 15l3 6"/></svg>',
+  scale: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2"/></svg>',
   user: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
 
@@ -489,6 +490,7 @@ function viewHome() {
       ${plan ? '' : `<button type="button" class="text-btn" style="align-self:flex-start" data-go="splits">Planifier ma semaine avec un split ›</button>`}
     </section>
     ${hero}
+    ${weighCard()}
     ${others.length ? `<section class="stack"><div class="between"><h2 class="h2">Mes programmes</h2><button type="button" class="text-btn" data-go="programs">Tout voir</button></div>
       ${others.map(o => `<div class="row" style="gap:8px">${programItem(o).replace('class="list-item"', 'class="list-item grow"')}<button type="button" class="icon-btn ink" aria-label="Démarrer ${esc(o.name)}" data-action="start" data-id="${o.id}">${I.play}</button></div>`).join('')}</section>` : ''}
   </main>${nav('home')}`;
@@ -883,23 +885,118 @@ function viewDetail() {
   </main>`;
 }
 
+/* ---------- Poids de corps : tendance, objectif, courbe ---------- */
+const DAY_MS = 86400000;
+const r1kg = n => Math.round(n * 10) / 10;
+const signKg = n => (n >= 0 ? '+' : '−') + fmtKg(Math.abs(r1kg(n)));
+// Moyenne des pesées des 7 derniers jours (jour de la pesée inclus) : gomme l'eau, le sel, les repas
+function weightAvg(ws, i) {
+  const from = startOfDay(ws[i].d).getTime() - 6 * DAY_MS;
+  const win = ws.slice(0, i + 1).filter(w => w.d >= from);
+  return win.reduce((n, w) => n + w.kg, 0) / win.length;
+}
+function weightTrend() {
+  const ws = db.weights || [];
+  if (!ws.length) return null;
+  const avgs = ws.map((w, i) => ({ d: w.d, kg: w.kg, avg: weightAvg(ws, i) }));
+  const last = avgs[avgs.length - 1];
+  // Rythme : écart de moyenne sur ~4 semaines (au moins 10 jours d'écart), ramené à la semaine
+  const ref = avgs.find(a => a.d >= last.d - 28 * DAY_MS);
+  const span = (last.d - ref.d) / DAY_MS;
+  const rate = span >= 10 ? (last.avg - ref.avg) / span * 7 : null;
+  const ref30 = avgs.find(a => a.d >= last.d - 30 * DAY_MS);
+  const delta30 = (last.d - ref30.d) / DAY_MS >= 7 ? last.avg - ref30.avg : null;
+  return { avgs, last, rate, delta30 };
+}
+const daysAgo = d => Math.round((startOfDay(Date.now()) - startOfDay(d)) / DAY_MS);
+const agoLabel = d => { const n = daysAgo(d); return n === 0 ? 'aujourd’hui' : n === 1 ? 'hier' : `il y a ${n} jours`; };
+
+function goalInfo(tr) {
+  const goal = db.settings.weightGoal;
+  if (goal == null || !tr) return null;
+  const cur = tr.last.avg, left = goal - cur, from = db.settings.weightGoalFrom ?? cur;
+  const dir = Math.sign(goal - from) || Math.sign(left) || 1; // +1 : prise, −1 : perte
+  const reached = Math.abs(left) < 0.2 || Math.sign(left) !== dir;
+  const progress = reached ? 1 : from === goal ? 0 : Math.max(0, Math.min(1, (cur - from) / (goal - from)));
+  let pace;
+  if (reached) pace = 'Objectif atteint ! Garde ce cap ou fixe-toi un nouvel objectif.';
+  else if (tr.rate == null) pace = 'Encore quelques jours de pesées pour calculer ton rythme.';
+  else if (Math.abs(tr.rate) < 0.05) pace = `Rythme : stable · ${dir < 0 ? 'réduis' : 'augmente'} un peu les calories pour avancer.`;
+  else if (Math.sign(tr.rate) === dir) pace = `Rythme : ${signKg(tr.rate)} kg/sem. · objectif dans ~${Math.max(1, Math.round(Math.abs(left / tr.rate)))} sem.`;
+  else pace = `Rythme : ${signKg(tr.rate)} kg/sem. · tu t’éloignes de l’objectif.`;
+  return { goal, left, dir, reached, progress, pace };
+}
+
+// Courbe : pesées en points, moyenne 7 j en trait, objectif en pointillés ; abscisse proportionnelle aux dates
+function weightChart(tr, goal) {
+  const W = 326, H = 150, padX = 8, top = 16, bot = 132;
+  const pts = tr.avgs.filter(a => a.d >= tr.last.d - 60 * DAY_MS);
+  const ys = pts.flatMap(a => [a.kg, a.avg]);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const showGoal = goal != null && goal >= lo - 4 && goal <= hi + 4;
+  if (showGoal) { lo = Math.min(lo, goal); hi = Math.max(hi, goal); }
+  if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
+  const t0 = pts[0].d, t1 = pts[pts.length - 1].d, span = t1 - t0 || 1;
+  const X = d => pts.length === 1 ? W / 2 : padX + (d - t0) / span * (W - 2 * padX);
+  const Y = v => bot - (v - lo) / (hi - lo) * (bot - top);
+  const line = pts.map(a => `${X(a.d).toFixed(1)},${Y(a.avg).toFixed(1)}`).join(' ');
+  const l = pts[pts.length - 1];
+  const svg = `<svg class="chart wchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Poids de corps : moyenne sur 7 jours de ${fmtKg(r1kg(pts[0].avg))} à ${fmtKg(r1kg(l.avg))} kg${goal != null ? `, objectif ${fmtKg(goal)} kg` : ''}">
+    <line x1="0" y1="30" x2="${W}" y2="30" class="grid"/><line x1="0" y1="75" x2="${W}" y2="75" class="grid"/><line x1="0" y1="120" x2="${W}" y2="120" class="grid"/>
+    ${showGoal ? `<line x1="0" y1="${Y(goal).toFixed(1)}" x2="${W}" y2="${Y(goal).toFixed(1)}" class="goal" vector-effect="non-scaling-stroke"/>` : ''}
+    ${pts.map(a => `<circle cx="${X(a.d).toFixed(1)}" cy="${Y(a.kg).toFixed(1)}" r="3" class="wraw"/>`).join('')}
+    ${pts.length > 1 ? `<polyline class="line" points="${line}" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ''}
+    <circle cx="${X(l.d).toFixed(1)}" cy="${Y(l.avg).toFixed(1)}" r="6" class="pt" stroke-width="3"/>
+  </svg>`;
+  const d0 = new Date(t0), d1 = new Date(t1);
+  return svg + `<div class="between muted" style="font-size:12px"><span>${d0.getDate()} ${MONTHS_S[d0.getMonth()]}</span>
+    <span class="wlegend"><span><i class="lg-raw"></i>pesées</span><span><i class="lg-avg"></i>moy. 7 j</span>${goal != null ? `<span><i class="lg-goal"></i>${showGoal ? 'objectif' : `objectif ${fmtKg(goal)} kg ${goal < lo ? '↓' : '↑'}`}</span>` : ''}</span>
+    <span>${d1.getDate()} ${MONTHS_S[d1.getMonth()]}</span></div>`;
+}
+
+const weighForm = (tw, label) => `<div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" enterkeyhint="done" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'Poids du jour (kg)'}"></label>
+  <button type="button" class="btn small" style="width:auto;padding:0 18px" data-action="weigh">${label || (tw ? 'Mettre à jour' : 'Enregistrer')}</button></div>`;
+
 function weightSection() {
-  const ws = db.weights || [], last = ws[ws.length - 1], tw = todayWeight();
-  const pts = ws.slice(-30).map(w => ({ v: w.kg, d: new Date(w.d) }));
-  // Variation sur 30 jours : comparée à la pesée la plus ancienne de la période
-  const since = ws.filter(w => w.d >= Date.now() - 30 * 86400000), delta = since.length > 1 ? last.kg - since[0].kg : null;
-  return `<section class="stack">
+  const ws = db.weights || [], tw = todayWeight(), tr = weightTrend(), gi = goalInfo(tr);
+  const last = tr && tr.last;
+  return `<section class="stack" id="poids">
     <h2 class="h2">Poids de corps</h2>
     ${last ? `<div class="card" style="padding:18px 16px;gap:14px">
       <div class="between" style="align-items:flex-end">
-        <div class="col"><span class="label" style="letter-spacing:.08em">Dernière pesée · ${new Date(last.d).getDate()} ${MONTHS_S[new Date(last.d).getMonth()]}</span><span class="display" style="font-size:44px;line-height:1">${fmtKg(last.kg)} <span style="font-size:22px;color:var(--muted)">kg</span></span></div>
-        ${delta != null ? `<span class="delta">${delta >= 0 ? '+' : '−'}${fmtKg(Math.abs(Math.round(delta * 10) / 10))} kg · 30 j</span>` : ''}
+        <div class="col"><span class="label" style="letter-spacing:.08em">Moyenne 7 jours</span><span class="display" style="font-size:44px;line-height:1">${fmtKg(r1kg(last.avg))} <span style="font-size:22px;color:var(--muted)">kg</span></span>
+          <span class="muted" style="font-size:13px;margin-top:4px">Dernière pesée : ${fmtKg(last.kg)} kg, ${agoLabel(last.d)}</span></div>
+        ${tr.delta30 != null ? `<span class="delta">${signKg(tr.delta30)} kg · 30 j</span>` : ''}
       </div>
-      ${pts.length > 1 ? chartSvg(pts, `Évolution du poids de corps, de ${fmtKg(pts[0].v)} à ${fmtKg(last.kg)} kg`) + `<div class="between muted" style="font-size:12px"><span>${pts[0].d.getDate()} ${MONTHS_S[pts[0].d.getMonth()]}</span><span>${pts[pts.length - 1].d.getDate()} ${MONTHS_S[pts[pts.length - 1].d.getMonth()]}</span></div>` : ''}
-    </div>` : '<p class="muted" style="font-size:13px;line-height:1.5">Pèse-toi de préférence le matin, à jeun, pour comparer des choses comparables.</p>'}
-    <div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'Poids du jour (kg)'}"></label>
-      <button type="button" class="btn small" style="width:auto;padding:0 18px" data-action="weigh">${tw ? 'Mettre à jour' : 'Enregistrer'}</button></div>
+      ${weightChart(tr, db.settings.weightGoal)}
+      ${gi ? `<div class="wgoal">
+        <div class="between"><span class="item-title">Objectif ${fmtKg(gi.goal)} kg</span><span class="muted num" style="font-size:13px">${gi.reached ? 'atteint' : `encore ${fmtKg(Math.abs(r1kg(gi.left)))} kg à ${gi.dir < 0 ? 'perdre' : 'prendre'}`}</span></div>
+        <div class="wgoal-bar" role="progressbar" aria-label="Progression vers l’objectif" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(gi.progress * 100)}"><i style="width:${gi.progress * 100}%"></i></div>
+        <span class="muted" style="font-size:13px;line-height:1.5">${gi.pace}</span>
+      </div>` : ''}
+    </div>` : '<p class="muted" style="font-size:13px;line-height:1.5">Pèse-toi de préférence le matin, à jeun : la moyenne sur 7 jours donnera ta vraie tendance.</p>'}
+    ${weighForm(tw)}
+    <label class="field"><span>Objectif de poids (kg) <small class="muted" style="font-weight:500">· vide = aucun</small></span><input class="input num" inputmode="decimal" data-wgoal value="${db.settings.weightGoal != null ? fmtKg(db.settings.weightGoal) : ''}" placeholder="ex. 75"></label>
     ${ws.length ? `<div class="stack" style="gap:6px">${ws.slice(-5).reverse().map(w => { const d = new Date(w.d); return `<div class="between weigh-row"><span class="muted">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS_S[d.getMonth()]}</span><span class="row" style="gap:6px"><b class="num">${fmtKg(w.kg)} kg</b><button type="button" class="icon-btn small-x" aria-label="Supprimer la pesée du ${d.getDate()} ${MONTHS[d.getMonth()]}" data-action="del-weight" data-id="${w.id}">${I.x}</button></span></div>`; }).join('')}</div>` : ''}
+  </section>`;
+}
+
+// Carte de l'accueil : pesée en un geste, rappel au-delà de 3 jours sans pesée
+function weighCard() {
+  const tw = todayWeight(), tr = weightTrend(), gi = goalInfo(tr);
+  if (tw) {
+    const sub = [`moy. 7 j ${fmtKg(r1kg(tr.last.avg))} kg`, gi && (gi.reached ? 'objectif atteint' : `encore ${fmtKg(Math.abs(r1kg(gi.left)))} kg`)].filter(Boolean).join(' · ');
+    return `<button type="button" class="list-item" data-action="open-weight"><div class="badge off">${I.scale}</div>
+      <div class="col grow"><span class="item-title">Poids du jour · ${fmtKg(tw.kg)} kg</span><span class="item-sub">${sub}</span></div>${I.chev}</button>`;
+  }
+  const last = tr && tr.last, n = last ? daysAgo(last.d) : null;
+  const sub = !last ? 'Note ton poids pour suivre ta tendance.'
+    : n >= 3 ? `<b class="accent">Pas de pesée depuis ${n} jours</b>`
+    : `Dernière : ${fmtKg(last.kg)} kg, ${agoLabel(last.d)}`;
+  return `<section class="card weigh-card ${n != null && n >= 3 ? 'due' : ''}" style="gap:12px;padding:16px">
+    <div class="between"><span class="label">Pesée du jour</span><button type="button" class="text-btn" data-action="open-weight">Suivi ›</button></div>
+    <span class="muted" style="font-size:13px">${sub}</span>
+    ${weighForm(null, 'OK')}
   </section>`;
 }
 
@@ -998,9 +1095,10 @@ $app.addEventListener('click', e => {
     case 'weigh': {
       const inp = $app.querySelector('[data-weight]'), kg = parseNum(inp && inp.value);
       if (kg == null || kg < 20 || kg > 400) { toast('Entre un poids en kg, par exemple 78,5'); inp && inp.focus(); break; }
-      addWeight(Math.round(kg * 10) / 10); render(); toast(`Pesée enregistrée : ${fmtKg(Math.round(kg * 10) / 10)} kg`); break;
+      addWeight(Math.round(kg * 10) / 10); { const y = window.scrollY; render(); window.scrollTo(0, y); } toast(`Pesée enregistrée : ${fmtKg(Math.round(kg * 10) / 10)} kg`); break;
     }
-    case 'del-weight': db.weights = (db.weights || []).filter(w => w.id !== t.dataset.id); save(); render(); break;
+    case 'open-weight': go('profile'); requestAnimationFrame(() => document.getElementById('poids')?.scrollIntoView()); break;
+    case 'del-weight': { db.weights = (db.weights || []).filter(w => w.id !== t.dataset.id); save(); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'detail': go('detail', { detailId: t.dataset.id, confirm: null }); break;
     case 'del-session': if (needConfirm('del-session')) break; db.history = db.history.filter(s => s.id !== ui.detailId); save(); go('history'); toast('Séance supprimée'); break;
     case 'new-program': openEditor(null); break;
@@ -1119,8 +1217,19 @@ $app.addEventListener('input', e => {
   }
 });
 
+$app.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.weight != null) { e.preventDefault(); e.target.closest('.row')?.querySelector('[data-action="weigh"]')?.click(); }
+});
+
 $app.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.wgoal != null) {
+    const g = parseNum(t.value);
+    if (t.value.trim() === '') { db.settings.weightGoal = null; db.settings.weightGoalFrom = null; }
+    else if (g == null || g < 30 || g > 300) { toast('Entre un objectif en kg, par exemple 75'); return; }
+    else { db.settings.weightGoal = r1kg(g); const tr = weightTrend(); db.settings.weightGoalFrom = tr ? r1kg(tr.last.avg) : null; }
+    save(); const y = window.scrollY; render(); window.scrollTo(0, y); return;
+  }
   if (t.dataset.splitDay != null && ui.splitDraft) {
     ui.splitDraft.days[Number(t.dataset.splitDay)] = t.value || null;
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
