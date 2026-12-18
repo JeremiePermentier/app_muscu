@@ -34,6 +34,7 @@ const SEED = () => ({
     ] },
   ],
   history: [],
+  weights: [],
   active: null,
 });
 
@@ -130,6 +131,69 @@ function lastSetsFor(exName) {
   }
   return null;
 }
+// Séries faites sur cet exercice lors de la séance précédant beforeId
+function prevSetsFor(exName, beforeId) {
+  const i = db.history.findIndex(s => s.id === beforeId);
+  for (let j = (i < 0 ? db.history.length : i) - 1; j >= 0; j--) {
+    const e = db.history[j].exercises.find(x => x.name === exName && doneSets(x).length);
+    if (e) return doneSets(e);
+  }
+  return null;
+}
+const topSet = sets => sets.reduce((b, x) => !b || x.kg > b.kg || (x.kg === b.kg && x.reps > b.reps) ? x : b, null);
+const sessionVolume = s => s.exercises.reduce((n, e) => n + doneSets(e).reduce((m, x) => m + (x.kg || 0) * (x.reps || 0), 0), 0);
+
+/* Séries par muscle : le muscle principal d'un exercice compte pour 1 série, les secondaires pour ½ */
+const MUSCLE_GROUPS = [
+  ['Pecs', /pec/], ['Dos', /^dos|haut du dos|trapeze|lombaire/], ['Épaules', /epaule/],
+  ['Biceps', /biceps|avant-bras/], ['Triceps', /triceps/], ['Quadriceps', /quadri/], ['Ischios', /ischio/],
+  ['Fessiers', /fessier|adducteur|abducteur/], ['Mollets', /mollet/], ['Abdos', /abdo|gainage|flechisseur/],
+];
+function muscleShare(exName) {
+  const lib = findExercise(exName), out = {};
+  if (!lib) return out;
+  lib.muscles.forEach((m, i) => {
+    const g = MUSCLE_GROUPS.find(([, re]) => re.test(normName(m)));
+    if (g) out[g[0]] = Math.max(out[g[0]] || 0, i === 0 ? 1 : 0.5);
+  });
+  return out;
+}
+function muscleSets(sessions) {
+  const tot = {};
+  sessions.forEach(s => s.exercises.forEach(e => {
+    const n = doneSets(e).length, sh = muscleShare(e.name);
+    for (const g in sh) tot[g] = (tot[g] || 0) + n * sh[g];
+  }));
+  return tot;
+}
+function weekSessions(offset) {
+  const today = startOfDay(Date.now());
+  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) + 7 * offset);
+  const end = new Date(monday); end.setDate(monday.getDate() + 7);
+  return db.history.filter(s => s.start >= monday.getTime() && s.start < end.getTime());
+}
+const fmtSets = n => fmtKg(Math.round(n * 2) / 2);
+// Barres horizontales : séries par muscle, avec la zone conseillée de 10 à 20 séries
+function muscleBars(tot, compact) {
+  const rows = MUSCLE_GROUPS.map(([g]) => [g, tot[g] || 0]).filter(([, v]) => !compact || v > 0);
+  if (compact) rows.sort((a, b) => b[1] - a[1]);
+  const max = Math.max(20, ...rows.map(([, v]) => v));
+  return `<div class="mbars" role="list">${rows.map(([g, v]) => `<div class="mbar ${v >= 10 ? 'ok' : v > 0 ? 'low' : 'none'}" role="listitem" aria-label="${g} : ${fmtSets(v)} série${v > 1 ? 's' : ''}">
+    <span class="mbar-name">${g}</span>
+    <span class="mbar-track">${compact ? '' : `<i class="mbar-zone" style="left:${10 / max * 100}%;width:${10 / max * 100}%"></i>`}<i class="mbar-fill" style="width:${v / max * 100}%"></i></span>
+    <span class="mbar-n num">${fmtSets(v)}</span></div>`).join('')}</div>`;
+}
+
+/* Poids de corps : une pesée par jour au maximum */
+function addWeight(kg) {
+  const today = startOfDay(Date.now()).getTime();
+  db.weights = (db.weights || []).filter(w => startOfDay(w.d).getTime() !== today);
+  db.weights.push({ id: uid(), d: Date.now(), kg });
+  db.weights.sort((a, b) => a.d - b.d);
+  save();
+}
+const todayWeight = () => (db.weights || []).find(w => startOfDay(w.d).getTime() === startOfDay(Date.now()).getTime());
+
 function bestFor(exName, beforeId) {
   let best = null;
   for (const s of db.history) {
@@ -339,8 +403,7 @@ function finishSession() {
   }).map(e => e.name);
   db.history.push({ id: a.id, programId: a.programId, name: a.name, start: a.start, end: Date.now(), exercises, records });
   db.active = null; save(); releaseAwake();
-  go('home');
-  toast(records.length ? `Séance enregistrée · ${records.length} record${records.length > 1 ? 's' : ''} !` : 'Séance enregistrée');
+  go('recap', { detailId: a.id });
 }
 
 /* ============ Son, vibration, écran allumé ============ */
@@ -700,14 +763,14 @@ function viewRest() {
   </div>`;
 }
 
-function chartSvg(points) {
+function chartSvg(points, label = `Évolution de la charge maximale, de ${fmtKg(points[0].v)} à ${fmtKg(points[points.length - 1].v)} kg`) {
   const W = 326, H = 150, pad = 10;
   const vals = points.map(p => p.v), min = Math.min(...vals), max = Math.max(...vals);
   const span = max - min || 1;
   const xy = points.map((p, i) => [points.length === 1 ? W / 2 : pad + i * (W - 2 * pad) / (points.length - 1), 130 - (p.v - min) / span * 95]);
   const line = xy.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ');
   const last = xy[xy.length - 1];
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Évolution de la charge maximale, de ${fmtKg(points[0].v)} à ${fmtKg(points[points.length - 1].v)} kg">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
     <line x1="0" y1="30" x2="${W}" y2="30" class="grid"/><line x1="0" y1="75" x2="${W}" y2="75" class="grid"/><line x1="0" y1="120" x2="${W}" y2="120" class="grid"/>
     ${xy.length > 1 ? `<polygon points="${xy[0][0]},${H} ${line} ${last[0]},${H}" class="area"/>
     <polyline class="line" points="${line}" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ''}
@@ -743,12 +806,65 @@ function viewHistory() {
     <h1 class="title-xl">Progression</h1>
     ${names.length ? `<div class="tabs" role="tablist">${names.map(n => `<button type="button" role="tab" class="tab ${n === ui.histEx ? 'active' : ''}" aria-selected="${n === ui.histEx}" data-action="hist-ex" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     ${chart || '<div class="empty">Termine ta première séance pour voir ta progression ici.</div>'}
+    ${db.history.length ? (() => { const wk = ui.volWeek || 0, tot = muscleSets(weekSessions(wk)), n = weekSessions(wk).length; return `<section class="card" style="gap:14px">
+      <h2 class="h2">Séries par muscle</h2>
+        <div class="seg" role="group" aria-label="Semaine affichée"><button type="button" data-action="vol-week" data-w="-1" aria-pressed="${wk === -1}">Semaine dernière</button><button type="button" data-action="vol-week" data-w="0" aria-pressed="${wk === 0}">Cette semaine</button></div>
+      ${n ? muscleBars(tot, false) : '<p class="muted" style="font-size:14px">Aucune séance cette semaine-là.</p>'}
+      <p class="muted" style="font-size:12px;line-height:1.5"><i class="mbar-key" aria-hidden="true"></i> Repère : 10 à 20 séries par muscle et par semaine. Le muscle principal d’un exercice compte pour 1 série, les muscles secondaires pour ½.</p>
+    </section>`; })() : ''}
     ${recent.length ? `<section class="stack"><h2 class="h2">Séances récentes</h2>
       ${recent.map(s => { const d = new Date(s.start); return `<button type="button" class="list-item" data-action="detail" data-id="${s.id}">
         <div class="date-badge"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${MONTHS_S[d.getMonth()]}</span></div>
         <div class="col grow"><span class="item-title">${esc(s.name)}</span><span class="item-sub">${duration(s.end - s.start)} · ${sessionSets(s)} série${sessionSets(s) > 1 ? 's' : ''}</span></div>
         ${s.records && s.records.length ? `<span class="record">${I.trophy} Record</span>` : I.chev}</button>`; }).join('')}</section>` : ''}
   </main>${nav('history')}`;
+}
+
+function viewRecap() {
+  const s = db.history.find(x => x.id === ui.detailId);
+  if (!s) return viewHome();
+  const vol = sessionVolume(s), sets = sessionSets(s);
+  const idx = db.history.indexOf(s);
+  const prev = db.history.slice(0, idx).reverse().find(x => s.programId ? x.programId === s.programId : x.name === s.name);
+  let cmp = '';
+  if (prev) {
+    const pv = sessionVolume(prev), dv = pv ? Math.round((vol - pv) / pv * 100) : 0, dd = Math.round(((s.end - s.start) - (prev.end - prev.start)) / 60000);
+    cmp = `<p class="muted recap-cmp">Par rapport au dernier « ${esc(s.name)} » : <b class="${dv >= 0 ? 'up' : 'down'}">${dv >= 0 ? '+' : '−'}${Math.abs(dv)} % de volume</b>, ${dd === 0 ? 'même durée' : `${Math.abs(dd)} min de ${dd > 0 ? 'plus' : 'moins'}`}.</p>`;
+  }
+  const exRows = s.exercises.map(e => {
+    const top = topSet(doneSets(e)), before = prevSetsFor(e.name, s.id), pt = before && topSet(before);
+    let tag;
+    if (!pt) tag = '<span class="trend new">Nouveau</span>';
+    else if (top.kg !== pt.kg) tag = `<span class="trend ${top.kg > pt.kg ? 'up' : 'down'}">${top.kg > pt.kg ? '+' : '−'}${fmtKg(Math.abs(top.kg - pt.kg))} kg</span>`;
+    else {
+      // Même charge max : on compare le total de reps faites à cette charge
+      const reps = l => l.filter(x => x.kg === top.kg).reduce((n, x) => n + x.reps, 0), dr = reps(doneSets(e)) - reps(before);
+      tag = dr ? `<span class="trend ${dr > 0 ? 'up' : 'down'}">${dr > 0 ? '+' : '−'}${Math.abs(dr)} rep${Math.abs(dr) > 1 ? 's' : ''}</span>` : '<span class="trend same">=</span>';
+    }
+    return `<div class="list-item recap-ex"><div class="col grow"><span class="item-title">${esc(e.name)}${(s.records || []).includes(e.name) ? ` <span class="record" style="display:inline-flex">${I.trophy}</span>` : ''}</span>
+      <span class="item-sub">${doneSets(e).length} série${doneSets(e).length > 1 ? 's' : ''} · meilleure ${fmtKg(top.kg)} × ${top.reps}${pt ? ` (avant ${fmtKg(pt.kg)} × ${pt.reps})` : ''}</span></div>${tag}</div>`;
+  }).join('');
+  const msets = muscleSets([s]), tw = todayWeight();
+  const n = (s.records || []).length;
+  return `<main class="screen recap">
+    <div class="col" style="align-items:center;gap:10px;text-align:center">
+      <div class="recap-badge">${I.check(3)}</div>
+      <span class="label accent">Séance terminée</span>
+      <h1 class="hero-title">${esc(s.name)}</h1>
+    </div>
+    <div class="stats" style="border:0"><div><b>${duration(s.end - s.start)}</b><span>durée</span></div><div><b>${sets}</b><span>séries</span></div><div><b>${fmtKg(Math.round(vol))}</b><span>kg soulevés</span></div></div>
+    ${cmp}
+    ${n ? `<section class="card recap-records"><span class="record" style="font-size:15px">${I.trophy} ${n} record${n > 1 ? 's' : ''} battu${n > 1 ? 's' : ''} !</span>
+      ${s.records.map(r => { const t = topSet(doneSets(s.exercises.find(e => e.name === r))); return `<div class="between"><span>${esc(r)}</span><b class="num">${fmtKg(t.kg)} kg × ${t.reps}</b></div>`; }).join('')}</section>` : ''}
+    <section class="stack"><h2 class="h2">Exercice par exercice</h2>${exRows}</section>
+    ${Object.keys(msets).length ? `<section class="stack"><h2 class="h2">Muscles travaillés</h2>${muscleBars(msets, true)}</section>` : ''}
+    <section class="card" style="gap:12px">
+      <span class="label">Pesée du jour <span style="text-transform:none;letter-spacing:0;font-weight:500">(facultatif)</span></span>
+      <div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'kg'}" value="${tw ? fmtKg(tw.kg) : ''}"></label>
+      <button type="button" class="btn secondary small" style="width:auto;padding:0 18px" data-action="weigh">${tw ? 'Mettre à jour' : 'Enregistrer'}</button></div>
+    </section>
+    <button type="button" class="btn" data-go="home">Retour à l’accueil</button>
+  </main>`;
 }
 
 function viewDetail() {
@@ -767,6 +883,26 @@ function viewDetail() {
   </main>`;
 }
 
+function weightSection() {
+  const ws = db.weights || [], last = ws[ws.length - 1], tw = todayWeight();
+  const pts = ws.slice(-30).map(w => ({ v: w.kg, d: new Date(w.d) }));
+  // Variation sur 30 jours : comparée à la pesée la plus ancienne de la période
+  const since = ws.filter(w => w.d >= Date.now() - 30 * 86400000), delta = since.length > 1 ? last.kg - since[0].kg : null;
+  return `<section class="stack">
+    <h2 class="h2">Poids de corps</h2>
+    ${last ? `<div class="card" style="padding:18px 16px;gap:14px">
+      <div class="between" style="align-items:flex-end">
+        <div class="col"><span class="label" style="letter-spacing:.08em">Dernière pesée · ${new Date(last.d).getDate()} ${MONTHS_S[new Date(last.d).getMonth()]}</span><span class="display" style="font-size:44px;line-height:1">${fmtKg(last.kg)} <span style="font-size:22px;color:var(--muted)">kg</span></span></div>
+        ${delta != null ? `<span class="delta">${delta >= 0 ? '+' : '−'}${fmtKg(Math.abs(Math.round(delta * 10) / 10))} kg · 30 j</span>` : ''}
+      </div>
+      ${pts.length > 1 ? chartSvg(pts, `Évolution du poids de corps, de ${fmtKg(pts[0].v)} à ${fmtKg(last.kg)} kg`) + `<div class="between muted" style="font-size:12px"><span>${pts[0].d.getDate()} ${MONTHS_S[pts[0].d.getMonth()]}</span><span>${pts[pts.length - 1].d.getDate()} ${MONTHS_S[pts[pts.length - 1].d.getMonth()]}</span></div>` : ''}
+    </div>` : '<p class="muted" style="font-size:13px;line-height:1.5">Pèse-toi de préférence le matin, à jeun, pour comparer des choses comparables.</p>'}
+    <div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'Poids du jour (kg)'}"></label>
+      <button type="button" class="btn small" style="width:auto;padding:0 18px" data-action="weigh">${tw ? 'Mettre à jour' : 'Enregistrer'}</button></div>
+    ${ws.length ? `<div class="stack" style="gap:6px">${ws.slice(-5).reverse().map(w => { const d = new Date(w.d); return `<div class="between weigh-row"><span class="muted">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS_S[d.getMonth()]}</span><span class="row" style="gap:6px"><b class="num">${fmtKg(w.kg)} kg</b><button type="button" class="icon-btn small-x" aria-label="Supprimer la pesée du ${d.getDate()} ${MONTHS[d.getMonth()]}" data-action="del-weight" data-id="${w.id}">${I.x}</button></span></div>`; }).join('')}</div>` : ''}
+  </section>`;
+}
+
 function viewProfile() {
   const total = db.history.length;
   const vol = db.history.reduce((n, s) => n + s.exercises.reduce((m, e) => m + e.sets.reduce((k, x) => k + x.kg * x.reps, 0), 0), 0);
@@ -781,6 +917,7 @@ function viewProfile() {
     </section>
     <label class="field"><span>Prénom</span><input class="input" data-setting="name" value="${esc(db.settings.name)}" placeholder="Ton prénom" autocomplete="given-name"></label>
     <label class="field"><span>Objectif de séances par semaine</span><input class="input num" inputmode="numeric" data-setting="weeklyGoal" value="${esc(db.settings.weeklyGoal)}"></label>
+    ${weightSection()}
     <section class="stack">
       <h2 class="h2">Sauvegarde</h2>
       <p class="muted" style="font-size:13px;line-height:1.5">Tes données restent sur ce téléphone. Exporte-les de temps en temps (fichier à garder dans Fichiers ou iCloud).</p>
@@ -799,7 +936,7 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit };
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit };
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
 }
@@ -857,6 +994,13 @@ $app.addEventListener('click', e => {
     case 'rest-adj': a.rest.endsAt += Number(t.dataset.d) * 1000; a.rest.total = Math.max(a.rest.total + Number(t.dataset.d), 1); save(); tick(); break;
     case 'skip-rest': a.rest = null; save(); go('session'); break;
     case 'hist-ex': ui.histEx = t.dataset.name; render(); break;
+    case 'vol-week': ui.volWeek = Number(t.dataset.w); render(); break;
+    case 'weigh': {
+      const inp = $app.querySelector('[data-weight]'), kg = parseNum(inp && inp.value);
+      if (kg == null || kg < 20 || kg > 400) { toast('Entre un poids en kg, par exemple 78,5'); inp && inp.focus(); break; }
+      addWeight(Math.round(kg * 10) / 10); render(); toast(`Pesée enregistrée : ${fmtKg(Math.round(kg * 10) / 10)} kg`); break;
+    }
+    case 'del-weight': db.weights = (db.weights || []).filter(w => w.id !== t.dataset.id); save(); render(); break;
     case 'detail': go('detail', { detailId: t.dataset.id, confirm: null }); break;
     case 'del-session': if (needConfirm('del-session')) break; db.history = db.history.filter(s => s.id !== ui.detailId); save(); go('history'); toast('Séance supprimée'); break;
     case 'new-program': openEditor(null); break;
