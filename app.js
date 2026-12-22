@@ -711,6 +711,7 @@ function viewSession() {
         </div>
       </section>
       ${following ? `<div class="list-item"><span class="label">${followLabel}</span><span class="grow item-title">${esc(following.name)}</span><span class="item-sub">${following.sets.length} × ${following.target}</span></div>` : ''}
+      <button type="button" class="btn danger small" data-action="del-active">${ui.confirm === 'del-active' ? 'Confirmer la suppression' : 'Supprimer cette séance'}</button>
     </main>
     <div class="session-foot">
       ${a.idx > 0 ? `<button type="button" class="icon-btn" aria-label="Exercice précédent" data-action="prev-ex">${I.back}</button>` : ''}
@@ -1088,6 +1089,7 @@ $app.addEventListener('click', e => {
     case 'next-ex': a.idx = Math.min(a.exercises.length - 1, a.idx + 1); save(); go('session'); break;
     case 'prev-ex': a.idx = Math.max(0, a.idx - 1); save(); go('session'); break;
     case 'finish': if (needConfirm('finish')) break; finishSession(); break;
+    case 'del-active': if (needConfirm('del-active')) break; db.active = null; save(); releaseAwake(); go('home'); toast('Séance supprimée, rien n’a été enregistré'); break;
     case 'rest-adj': a.rest.endsAt += Number(t.dataset.d) * 1000; a.rest.total = Math.max(a.rest.total + Number(t.dataset.d), 1); save(); tick(); break;
     case 'skip-rest': a.rest = null; save(); go('session'); break;
     case 'hist-ex': ui.histEx = t.dataset.name; render(); break;
