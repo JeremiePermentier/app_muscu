@@ -10,6 +10,8 @@ Dans l'éditeur de programme, **+ Enchaîner en superset** relie un exercice au 
 
 L'onglet **Exercices** propose une bibliothèque d'une cinquantaine d'exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
 
+**Copier pour Alimentation** (à la fin d'une séance ou dans **Profil**) copie les séances et les pesées, à coller dans le journal de l'application Alimentation pour ajouter la dépense au budget du jour.
+
 Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.
 
 ## Mettre en ligne (GitHub Pages, gratuit)

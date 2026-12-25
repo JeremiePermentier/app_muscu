@@ -407,6 +407,17 @@ function finishSession() {
   go('recap', { detailId: a.id });
 }
 
+// Texte à coller dans l'application Alimentation : tout l'historique, réduit à ce qui lui sert.
+async function copyForFood() {
+  const text = JSON.stringify({
+    app: 'muscu',
+    history: db.history.map(s => ({ id: s.id, name: s.name, start: s.start, end: s.end, sets: sessionSets(s) })),
+    weights: (db.weights || []).map(w => ({ id: w.id, d: w.d, kg: w.kg })),
+  });
+  try { await navigator.clipboard.writeText(text); toast('Copié. Dans Alimentation : « Coller ma séance »'); }
+  catch (e) { toast('Copie impossible sur ce navigateur'); }
+}
+
 /* ============ Son, vibration, écran allumé ============ */
 let actx = null;
 function unlockAudio() {
@@ -866,6 +877,7 @@ function viewRecap() {
       <div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'kg'}" value="${tw ? fmtKg(tw.kg) : ''}"></label>
       <button type="button" class="btn secondary small" style="width:auto;padding:0 18px" data-action="weigh">${tw ? 'Mettre à jour' : 'Enregistrer'}</button></div>
     </section>
+    <button type="button" class="btn secondary" data-action="copy-food">Copier pour Alimentation</button>
     <button type="button" class="btn" data-go="home">Retour à l’accueil</button>
   </main>`;
 }
@@ -1023,6 +1035,11 @@ function viewProfile() {
       <label class="btn secondary small" style="cursor:pointer">Importer une sauvegarde<input type="file" accept="application/json,.json" data-action="import" class="sr"></label>
     </section>
     <section class="stack">
+      <h2 class="h2">Alimentation</h2>
+      <p class="muted" style="font-size:13px;line-height:1.5">Copie tes séances et tes pesées, puis touche « Coller ma séance » dans le journal d’Alimentation. Celles déjà transmises ne sont pas ajoutées deux fois.</p>
+      <button type="button" class="btn secondary small" data-action="copy-food">Copier pour Alimentation</button>
+    </section>
+    <section class="stack">
       <h2 class="h2">Application</h2>
       <div class="between"><span class="muted" style="font-size:13px">Version installée</span><span class="num" style="font-weight:700">${esc(appVersion || '—')}</span></div>
       <button type="button" class="btn secondary small" data-action="check-update">Rechercher une mise à jour</button>
@@ -1159,6 +1176,7 @@ $app.addEventListener('click', e => {
       if (db.settings.activeSplit === ui.splitDraft.id) db.settings.activeSplit = null;
       save(); go('splits'); toast('Split supprimé (les programmes sont conservés)'); break;
     }
+    case 'copy-food': copyForFood(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const file = new File([blob], `muscu-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
