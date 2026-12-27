@@ -5,7 +5,7 @@ const KEY = 'muscu-v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const SEED = () => ({
-  settings: { name: '', weeklyGoal: 4, theme: 'volt', activeSplit: null },
+  settings: { name: '', weeklyGoal: 4, theme: 'volt', activeSplit: null, sfx: true },
   // Split : planning de la semaine, du lundi (0) au dimanche (6) ; chaque jour = id de programme ou null (repos)
   splits: [],
   programs: [
@@ -488,13 +488,16 @@ function startSession(programId) {
   save(); unlockAudio(); keepAwake(); go('session');
 }
 
-function validateSet(i) {
+function validateSet(i, from) {
   const a = db.active, ex = a.exercises[a.idx], s = ex.sets[i];
   if (s.done) { s.done = false; save(); render(); return; }
   const prev = lastSetsFor(ex.name) || [];
   if (s.kg == null) s.kg = prev[i] ? prev[i].kg : 0;
   if (s.reps == null) s.reps = s.sr != null ? s.sr : prev[i] ? prev[i].reps : ex.target;
+  // Record : au-dessus de l'historique et des séries déjà validées aujourd'hui (même règle que finishSession)
+  const best = bestFor(ex.name, null), record = !!best && s.kg > Math.max(best.kg, ...doneSets(ex).map(x => x.kg || 0));
   s.done = true;
+  celebrateSet(from, s, doneSets(ex).length - 1, record, ex.name);
   // Pré-remplir la série suivante avec la même charge
   const nxt = ex.sets[i + 1];
   if (nxt && !nxt.done && nxt.kg == null) nxt.kg = s.kg;
@@ -503,20 +506,21 @@ function validateSet(i) {
   if (g1 > g0) {
     // Superset : on passe à l'exercice suivant du même tour sans repos ; la pause vient après le dernier
     const tgt = ssTarget(a.exercises, g0, g1);
-    if (tgt && tgt.si === i && tgt.x > a.idx) { a.idx = tgt.x; save(); render(); window.scrollTo(0, 0); toast(`Enchaîne : ${a.exercises[tgt.x].name}`); return; }
+    if (tgt && tgt.si === i && tgt.x > a.idx) { a.idx = tgt.x; save(); go('session'); toast(`Enchaîne : ${a.exercises[tgt.x].name}`); return; }
     a.idx = tgt ? tgt.x : g1;
     const rest = a.exercises[g1].rest;
     if (!allDone && rest > 0) {
       a.rest = { endsAt: Date.now() + rest * 1000, total: rest, label: `Superset · tour ${i + 1} validé` };
       save(); unlockAudio(); go('rest');
-    } else { save(); render(); }
+    } else { save(); render(); bumpSet(i); }
     return;
   }
   if (!allDone && ex.rest > 0) {
     a.rest = { endsAt: Date.now() + ex.rest * 1000, total: ex.rest, label: `Série ${i + 1} validée · ${fmtKg(s.kg)} kg × ${s.reps}` };
     save(); unlockAudio(); go('rest');
-  } else { save(); render(); }
+  } else { save(); render(); bumpSet(i); }
 }
+const bumpSet = i => fxClass($app.querySelectorAll('.check')[i], 'fx-bump');
 
 // Indices [début, fin] du superset contenant l'exercice x (ex.ss = enchaîné avec le suivant)
 function ssGroup(list, x) {
@@ -557,6 +561,7 @@ function finishSession() {
   db.history.push({ id: a.id, programId: a.programId, name: a.name, start: a.start, end: Date.now(), exercises, records });
   db.active = null; save(); releaseAwake();
   go('recap', { detailId: a.id });
+  confetti(records.length ? 110 : 70); sfx.finish(); buzz([40, 60, 40, 60, 120]);
 }
 
 // Texte à coller dans l'application Alimentation : tout l'historique, réduit à ce qui lui sert.
@@ -598,7 +603,16 @@ function releaseAwake() { try { wakeLock && wakeLock.release(); } catch (e) {} w
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (db.active) keepAwake(); tick(); } });
 
 /* ============ Rendu ============ */
-function go(view, extra) { Object.assign(ui, { view }, extra || {}); render(); window.scrollTo(0, 0); }
+// .enter déclenche les animations d'arrivée ; un simple render() la retire pour ne pas les rejouer
+let enterTimer;
+function go(view, extra, dir = 'next') {
+  Object.assign(ui, { view }, extra || {});
+  render();
+  $app.dataset.dir = dir; $app.classList.add('enter');
+  clearTimeout(enterTimer); enterTimer = setTimeout(() => $app.classList.remove('enter'), 1500);
+  if (ui.view === 'recap' || ui.view === 'profile') countUp($app);
+  window.scrollTo(0, 0);
+}
 
 function nav(active) {
   const items = [['home', 'Accueil', I.home], ['programs', 'Programmes', I.dumbbell], ['library', 'Exercices', I.book], ['history', 'Historique', I.chart], ['profile', 'Profil', I.user]];
@@ -1181,6 +1195,7 @@ function viewProfile() {
         <span class="theme-prev" style="background:${t.bg};color:${t.fg};${t.id === 'brut' ? 'border:2px solid #111;border-radius:0' : ''}" aria-hidden="true"><b style="font-family:${t.font};font-weight:800">Aa</b><i style="background:${t.ac};${t.id === 'brut' ? 'border-radius:0;outline:2px solid #111' : ''}"></i></span>
         <span class="theme-name">${t.name}<small>${t.sub}</small></span></button>`).join('')}</div>
     </section>
+    <button type="button" class="switch-row" role="switch" aria-checked="${!!db.settings.sfx}" data-action="sfx"><span class="col"><span class="item-title">Sons d’effet</span><span class="item-sub">Séries, records, fin de séance. Le signal de fin de repos reste actif.</span></span><span class="switch" aria-hidden="true"></span></button>
     <label class="field"><span>Prénom</span><input class="input" data-setting="name" value="${esc(db.settings.name)}" placeholder="Ton prénom" autocomplete="given-name"></label>
     <label class="field"><span>Objectif de séances par semaine</span><input class="input num" inputmode="numeric" data-setting="weeklyGoal" value="${esc(db.settings.weeklyGoal)}"></label>
     ${weightSection()}
@@ -1208,11 +1223,13 @@ function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
   const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery };
+  $app.classList.remove('enter');
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
 }
 
 /* ============ Minuteurs ============ */
+let lastTick = 0;
 function tick() {
   const a = db.active;
   if (!a) return;
@@ -1224,11 +1241,17 @@ function tick() {
       a.rest = null; save();
       $app.querySelectorAll('[data-rest-mini]').forEach(el => el.remove());
       if (document.visibilityState === 'visible') beep();
-      if (ui.view === 'rest') go('session');
+      if (ui.view === 'rest') { go('session'); if (document.visibilityState === 'visible') bigWord('GO !'); }
       return;
     }
     const r = $app.querySelector('[data-tick="rest"]');
     if (r) r.textContent = mmss(left);
+    // Trois dernières secondes : le chiffre bat et un tic l'accompagne
+    const sec = Math.round(left);
+    if (sec !== lastTick) {
+      lastTick = sec;
+      if (sec >= 1 && sec <= 3 && document.visibilityState === 'visible') { fxClass(r, 'fx-bump'); sfx.tick(); }
+    }
     $app.querySelectorAll('[data-tick="rest-mini"]').forEach(el => { el.textContent = mmss(left); });
     $app.querySelectorAll('[data-tick="rest-bar"]').forEach(el => { el.style.transform = `scaleX(${left / a.rest.total})`; });
     const ring = $app.querySelector('[data-tick="ring"]');
@@ -1251,28 +1274,28 @@ $app.addEventListener('click', e => {
   const t = e.target.closest('[data-action]');
   if (!t || t.tagName === 'INPUT') return;
   const act = t.dataset.action, a = db.active;
-  const needConfirm = key => { if (ui.confirm === key) { ui.confirm = null; return false; } ui.confirm = key; render(); setTimeout(() => { if (ui.confirm === key) { ui.confirm = null; render(); } }, 3500); return true; };
+  const needConfirm = key => { if (ui.confirm === key) { ui.confirm = null; return false; } ui.confirm = key; render(); $app.querySelectorAll(`[data-action="${key}"]`).forEach(b => fxClass(b, 'fx-shake')); setTimeout(() => { if (ui.confirm === key) { ui.confirm = null; render(); } }, 3500); return true; };
   switch (act) {
     case 'start':
       if (db.active) { toast('Une séance est déjà en cours'); go('session'); break; }
       startSession(t.dataset.id); break;
-    case 'validate': validateSet(Number(t.dataset.i)); break;
-    case 'add-set': { const ex = a.exercises[a.idx], l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l ? l.kg : null, reps: null, sr: l ? l.sr : null, done: false }); save(); render(); break; }
+    case 'validate': validateSet(Number(t.dataset.i), t.getBoundingClientRect()); break;
+    case 'add-set': { const ex = a.exercises[a.idx], l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l ? l.kg : null, reps: null, sr: l ? l.sr : null, done: false }); save(); render(); fxClass([...$app.querySelectorAll('.set')].pop(), 'fx-bump'); break; }
     case 'del-set': { const ex = a.exercises[a.idx]; if (ex.sets.length > 1) { ex.sets.pop(); save(); render(); } break; }
     case 'next-ex': a.idx = Math.min(a.exercises.length - 1, a.idx + 1); save(); go('session'); break;
-    case 'prev-ex': a.idx = Math.max(0, a.idx - 1); save(); go('session'); break;
+    case 'prev-ex': a.idx = Math.max(0, a.idx - 1); save(); go('session', null, 'prev'); break;
     case 'finish': if (needConfirm('finish')) break; finishSession(); break;
     case 'del-active': if (needConfirm('del-active')) break; db.active = null; save(); releaseAwake(); go('home'); toast('Séance supprimée, rien n’a été enregistré'); break;
-    case 'rest-adj': a.rest.endsAt += Number(t.dataset.d) * 1000; a.rest.total = Math.max(a.rest.total + Number(t.dataset.d), 1); save(); tick(); break;
+    case 'rest-adj': a.rest.endsAt += Number(t.dataset.d) * 1000; a.rest.total = Math.max(a.rest.total + Number(t.dataset.d), 1); save(); tick(); fxClass($app.querySelector('[data-tick="rest"]'), 'fx-bump'); break;
     case 'skip-rest': a.rest = null; save(); go('session'); break;
-    case 'hist-ex': ui.histEx = t.dataset.name; render(); break;
+    case 'hist-ex': ui.histEx = t.dataset.name; render(); $app.querySelector('.chart')?.classList.add('draw'); break;
     case 'vol-week': ui.volWeek = Number(t.dataset.w); render(); break;
     case 'weigh': {
       const inp = $app.querySelector('[data-weight]'), kg = parseNum(inp && inp.value);
       if (kg == null || kg < 20 || kg > 400) { toast('Entre un poids en kg, par exemple 78,5'); inp && inp.focus(); break; }
       addWeight(Math.round(kg * 10) / 10); { const y = window.scrollY; render(); window.scrollTo(0, y); } toast(`Pesée enregistrée : ${fmtKg(Math.round(kg * 10) / 10)} kg`); break;
     }
-    case 'open-weight': go('profile'); requestAnimationFrame(() => document.getElementById('poids')?.scrollIntoView()); break;
+    case 'open-weight': go('profile'); $app.classList.remove('enter'); requestAnimationFrame(() => document.getElementById('poids')?.scrollIntoView()); break;
     case 'del-weight': { db.weights = (db.weights || []).filter(w => w.id !== t.dataset.id); save(); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'detail': go('detail', { detailId: t.dataset.id, confirm: null }); break;
     case 'del-session': if (needConfirm('del-session')) break; db.history = db.history.filter(s => s.id !== ui.detailId); save(); go('history'); toast('Séance supprimée'); break;
@@ -1367,6 +1390,7 @@ $app.addEventListener('click', e => {
       x.push(exEntry(e)); ui.lib.pick = false; go('edit'); toast(`${e.name} ajouté`); break;
     }
     case 'check-update': checkUpdate(true); break;
+    case 'sfx': db.settings.sfx = !db.settings.sfx; save(); t.setAttribute('aria-checked', db.settings.sfx); sfx.set(2); break;
     case 'theme': db.settings.theme = t.dataset.t; save(); applyTheme(); render(); break;
   }
 });

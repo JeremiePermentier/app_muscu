@@ -16,6 +16,8 @@ La carte **Récupération** de l'accueil conseille le meilleur jour pour refaire
 
 Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.
 
+Les effets (particules, confettis, sons, compteurs) sont dans `juice.js` et en bas de `styles.css`. Les sons se coupent dans **Profil → Sons d’effet** ; les animations suivent le réglage « Réduire les animations » du téléphone.
+
 ## Mettre en ligne (GitHub Pages, gratuit)
 
 Il faut une adresse en HTTPS pour qu'iOS installe l'app.
