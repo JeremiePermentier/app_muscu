@@ -246,10 +246,10 @@ function splitPlan() {
   if (!sp) return null;
   const t = todayIdx(), today = splitProgram(sp, t);
   const doneToday = db.history.some(s => startOfDay(s.start).getTime() === startOfDay(Date.now()).getTime());
-  if (today && !doneToday) return { sp, program: today, label: 'Aujourd’hui · ' + sp.name };
+  if (today && !doneToday) return { sp, program: today, inDays: 0, label: 'Aujourd’hui · ' + sp.name };
   for (let k = 1; k <= 7; k++) {
     const p = splitProgram(sp, (t + k) % 7);
-    if (p) return { sp, program: p, label: (doneToday ? 'Séance du jour faite' : 'Repos aujourd’hui') + ' · ' + (k === 1 ? 'demain' : k === 7 ? WEEK[t] + ' prochain' : WEEK[(t + k) % 7]) };
+    if (p) return { sp, program: p, inDays: k, label: (doneToday ? 'Séance du jour faite' : 'Repos aujourd’hui') + ' · ' + (k === 1 ? 'demain' : k === 7 ? WEEK[t] + ' prochain' : WEEK[(t + k) % 7]) };
   }
   return { sp, program: null, label: '' };
 }
@@ -298,6 +298,158 @@ function splitFromTemplate(tplId) {
   db.settings.activeSplit = sp.id;
   save();
   return { sp, created };
+}
+
+/* ============ Récupération : quand refaire une séance, laquelle enchaîner ============ */
+// Repères courants de musculation, pas une mesure : 1 jour de repos après un travail léger, jusqu'à 3 jours
+// après une grosse séance. Les petits muscles récupèrent un peu plus vite que les jambes, le dos et les pecs.
+const SMALL_MUSCLES = ['Épaules', 'Biceps', 'Triceps', 'Mollets', 'Abdos'];
+const recoveryHours = (g, sets, piled) => Math.min(24 + 5 * sets, piled ? 96 : 72) * (SMALL_MUSCLES.includes(g) ? 0.8 : 1);
+const addDays = (d, n) => { const x = startOfDay(d); x.setDate(x.getDate() + n); return x; };
+const dayDiff = (a, b) => Math.round((startOfDay(a) - startOfDay(b)) / 86400000);
+
+// Performances en baisse : au moins la moitié des exercices (2 minimum) sous la fois précédente, de plus de 3 %
+function perfDropped(s, before) {
+  const score = e => Math.max(...doneSets(e).map(x => (x.kg > 0 ? x.kg * (1 + x.reps / 30) : x.reps)));
+  let known = 0, down = 0;
+  s.exercises.forEach(e => {
+    if (!doneSets(e).length) return;
+    for (let i = before.length - 1; i >= 0; i--) {
+      const p = before[i].exercises.find(x => x.name === e.name && doneSets(x).length);
+      if (p) { known++; if (score(e) < score(p) * 0.97) down++; return; }
+    }
+  });
+  return down >= 2 && down * 2 >= known;
+}
+
+// État de chaque muscle : { day: premier jour où il est prêt, pct: récupération estimée, last: dernière séance }
+function muscleRecovery(now = Date.now()) {
+  const out = {}, hist = db.history.filter(s => s.start <= now).sort((a, b) => a.start - b.start);
+  hist.forEach((s, i) => {
+    if (dayDiff(now, s.start) > 14) return;
+    const tot = muscleSets([s]), tired = perfDropped(s, hist.slice(0, i));
+    for (const g in tot) {
+      if (tot[g] < 2) continue; // travail trop léger pour compter
+      const prev = out[g];
+      // Muscle retravaillé avant d'être prêt : la fatigue restante s'ajoute
+      const left = prev ? prev.sets * Math.max(0, 1 - (s.start - prev.last) / 3600000 / prev.hours) : 0;
+      const sets = tot[g] + left, hours = recoveryHours(g, sets, left > 0) + (tired ? 24 : 0);
+      out[g] = { sets, hours, tired, last: s.end || s.start, day: addDays(s.start, Math.ceil((hours - 6) / 24)) }; // 6 h de marge : l'heure exacte de la séance importe peu
+    }
+  });
+  for (const g in out) {
+    const m = out[g];
+    m.ready = dayDiff(m.day, now) <= 0;
+    m.pct = m.ready ? 100 : Math.max(5, Math.min(95, Math.round((now - m.last) / 3600000 / m.hours * 100)));
+  }
+  return out;
+}
+
+// Muscles principaux d'un programme (les muscles à peine sollicités ne bloquent pas la séance)
+function programMuscles(p) {
+  const tot = {};
+  p.exercises.forEach(e => { const sh = muscleShare(e.name); for (const g in sh) tot[g] = (tot[g] || 0) + Number(e.sets || 0) * sh[g]; });
+  const max = Math.max(0, ...Object.values(tot));
+  return Object.keys(tot).filter(g => tot[g] >= 2 && tot[g] >= max * 0.4);
+}
+
+// Pause générale : pas deux séances le même jour, et un jour de repos après 3 jours d'affilée (plus si le split le prévoit)
+function restNeed(now = Date.now()) {
+  const days = new Set(db.history.map(s => startOfDay(s.start).getTime()));
+  const has = n => days.has(addDays(now, n).getTime());
+  const sp = activeSplit();
+  let limit = 3;
+  if (sp) { let run = 0; for (let i = 0; i < 14; i++) { run = splitProgram(sp, i % 7) ? run + 1 : 0; limit = Math.max(limit, Math.min(run, 6)); } }
+  const from = has(0) ? 0 : -1;
+  let run = 0;
+  while (has(from - run)) run++;
+  return { run, doneToday: has(0), pause: run >= limit, day: addDays(now, run >= limit ? from + 2 : has(0) ? 1 : 0) };
+}
+
+// Pour chaque programme : premier jour conseillé et ce qui le retarde ; le meilleur choix en premier
+function recoveryPlan(now = Date.now()) {
+  const muscles = muscleRecovery(now), rest = restNeed(now);
+  const last = db.history[db.history.length - 1], li = last ? db.programs.findIndex(p => p.id === last.programId) : -1;
+  const n = db.programs.length;
+  const items = db.programs.filter(p => p.exercises.length).map(p => {
+    const main = programMuscles(p);
+    let day = rest.day, wait = [];
+    main.forEach(g => {
+      const m = muscles[g];
+      if (!m || m.ready) return;
+      if (m.day > day) { day = m.day; wait = [g]; } else if (m.day.getTime() === day.getTime()) wait.push(g);
+    });
+    // Aucun exercice reconnu : 2 jours entre deux séances identiques
+    if (!main.length) {
+      const l = [...db.history].reverse().find(s => s.programId === p.id);
+      if (l && addDays(l.start, 2) > day) day = addDays(l.start, 2);
+    }
+    return { p, day, wait, known: main.length > 0, inDays: dayDiff(day, now), order: (db.programs.indexOf(p) - li - 1 + n) % n };
+  }).sort((a, b) => a.day - b.day || a.order - b.order); // à égalité : le suivant dans la rotation
+  return { items, best: items[0] || null, muscles, rest };
+}
+const whenLabel = n => n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n < 7 ? DAYS[addDays(Date.now(), n).getDay()] : `dans ${n} jours`;
+const listFr = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
+function waitReason(it, rest) {
+  if (rest.pause && it.inDays > 0 && it.day.getTime() === rest.day.getTime()) return `Pause après ${rest.run} jours d’affilée`;
+  if (it.wait.length) return `En récupération : ${listFr(it.wait.map(g => g.toLowerCase()))}`;
+  if (!it.known) return 'Exercices hors bibliothèque : estimation simple';
+  return it.inDays > 0 ? 'Prêt dès demain' : 'Muscles récupérés';
+}
+
+// Conseil principal ; avec un split actif, on vérifie que la séance prévue tombe assez tard
+function recoveryAdvice() {
+  const plan = recoveryPlan(), { best, rest, items } = plan;
+  if (!best) return null;
+  const sp = splitPlan();
+  if (sp && sp.program) {
+    const it = items.find(x => x.p.id === sp.program.id);
+    if (it) {
+      if (it.inDays <= sp.inDays) return { ...plan, title: `${it.p.name} ${whenLabel(sp.inDays)} : feu vert`, sub: sp.inDays ? 'Tu auras récupéré pour la séance prévue par ton split.' : 'Tu as récupéré pour la séance prévue par ton split.' };
+      const alt = best.p.id !== it.p.id && best.inDays <= sp.inDays ? ` En attendant, ${best.p.name} est possible ${whenLabel(sp.inDays)}.` : '';
+      return { ...plan, title: `${it.p.name} : attends plutôt ${whenLabel(it.inDays)}`, sub: `${waitReason(it, rest)}.${alt}` };
+    }
+  }
+  if (best.inDays <= 0) return { ...plan, title: `${best.p.name} aujourd’hui`, sub: waitReason(best, rest) + '.' };
+  return { ...plan, title: `${rest.doneToday ? '' : 'Repos aujourd’hui, '}${best.p.name} ${whenLabel(best.inDays)}`, sub: waitReason(best, rest) + '.' };
+}
+
+function recoveryCard() {
+  if (!db.history.length) return '';
+  const a = recoveryAdvice();
+  if (!a) return '';
+  return `<button type="button" class="card reco-card" data-go="recovery"><span class="between"><span class="label accent">Récupération</span>${I.chev}</span>
+    <span class="reco-title">${esc(cap(a.title))}</span><span class="item-sub">${esc(a.sub)}</span></button>`;
+}
+const recoveryRow = (it, rest) => `<div class="list-item"><div class="badge ${pc(it.p.color)}">${esc(initials(it.p.name))}</div>
+  <div class="col grow"><span class="item-title">${esc(it.p.name)}</span><span class="item-sub">${esc(waitReason(it, rest))}</span></div><span class="trend ${it.inDays <= 0 ? 'up' : ''}">${esc(cap(whenLabel(it.inDays)))}</span></div>`;
+
+function viewRecovery() {
+  const a = recoveryAdvice();
+  const muscles = a ? MUSCLE_GROUPS.map(([g]) => [g, a.muscles[g]]).filter(([, m]) => m) : [];
+  const tired = muscles.filter(([, m]) => m.tired && !m.ready).map(([g]) => g.toLowerCase());
+  const unknown = [...new Set(db.history.slice(-10).flatMap(s => s.exercises.map(e => e.name)).filter(n => !findExercise(n)))];
+  return `<main class="screen with-nav">
+    <div class="between"><button type="button" class="icon-btn" aria-label="Retour à l’accueil" data-go="home">${I.back}</button><span class="item-title">Récupération</span><div style="width:44px"></div></div>
+    ${a && db.history.length ? `<section class="card reco-card"><span class="label accent">Conseil</span><span class="reco-title">${esc(cap(a.title))}</span><span class="item-sub">${esc(a.sub)}</span></section>
+    <section class="stack"><h2 class="h2">Quand faire chaque séance</h2>${a.items.map(it => recoveryRow(it, a.rest)).join('')}</section>
+    ${muscles.length ? `<section class="stack"><h2 class="h2">Tes muscles</h2><div class="mbars">${muscles.map(([g, m]) => `<div class="mbar reco ${m.ready ? 'ok' : 'low'}">
+      <span class="mbar-name">${g}</span><span class="mbar-track" aria-hidden="true"><i class="mbar-fill" style="width:${m.pct}%"></i></span><span class="reco-day">${m.ready ? 'Prêt' : esc(cap(whenLabel(dayDiff(m.day, Date.now()))))}</span></div>`).join('')}</div></section>` : ''}
+    ${tired.length ? `<p class="muted reco-note">Tes performances ont baissé à la dernière séance (${esc(listFr(tired))}) : un jour de repos a été ajouté.</p>` : ''}
+    ${unknown.length ? `<p class="muted reco-note">Non pris en compte, car absents de la bibliothèque : ${esc(listFr(unknown))}.</p>` : ''}
+    <p class="muted reco-note">Estimation d’après tes séries par muscle, leur enchaînement et l’évolution de tes charges. Elle ne connaît ni ton sommeil ni tes courbatures : en cas de douleur ou de grosse fatigue, repose-toi.</p>`
+    : '<div class="empty">Termine une première séance pour obtenir un conseil.</div>'}
+  </main>${nav('home')}`;
+}
+// Fin de séance : quand refaire la même, et laquelle enchaîner
+function recoveryRecap(s) {
+  if (db.history[db.history.length - 1] !== s || dayDiff(Date.now(), s.start) > 1) return '';
+  const { items, rest } = recoveryPlan();
+  const same = items.find(x => x.p.id === s.programId), next = items.find(x => x.p.id !== s.programId);
+  if (!same && !next) return '';
+  return `<section class="stack"><h2 class="h2">Et ensuite ?</h2>
+    ${next ? `<span class="day-name">Séance à enchaîner</span>${recoveryRow(next, rest)}` : ''}
+    ${same ? `<span class="day-name">Refaire la même</span>${recoveryRow(same, rest)}` : ''}</section>`;
 }
 
 /* ============ Séance ============ */
@@ -464,7 +616,9 @@ function viewHome() {
   const now = new Date();
   const week = weekDays(), done = week.filter(d => d.done).length;
   const plan = splitPlan();
-  const p = plan ? plan.program : nextProgram();
+  // Sans split : la séance dont les muscles ont récupéré en premier, sinon la rotation habituelle
+  const reco = !plan && db.history.length ? recoveryPlan().best : null;
+  const p = plan ? plan.program : reco ? reco.p : nextProgram();
   const goal = plan ? splitCount(plan.sp) : db.settings.weeklyGoal;
   const name = db.settings.name.trim();
   const others = db.programs.filter(x => !p || x.id !== p.id);
@@ -473,7 +627,7 @@ function viewHome() {
     const sets = p.exercises.reduce((n, e) => n + Number(e.sets || 0), 0);
     const mins = Math.round(p.exercises.reduce((n, e) => n + e.sets * (Number(e.rest || 0) + 45), 0) / 60);
     hero = `<section class="card hero">
-      <div class="between"><span class="label accent">${esc(plan ? plan.label : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
+      <div class="between"><span class="label accent">${esc(plan ? plan.label : reco ? 'Conseillé ' + whenLabel(reco.inDays) : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
       <h1 class="hero-title">${esc(p.name)}</h1>
       ${p.tags && p.tags.length ? `<div class="chips">${p.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="stats"><div><b>${p.exercises.length}</b><span>exercices</span></div><div><b>${sets}</b><span>séries</span></div><div><b>${daysSince(p.id)}</b><span>dernière fois</span></div></div>
@@ -501,6 +655,7 @@ function viewHome() {
       ${plan ? '' : `<button type="button" class="text-btn" style="align-self:flex-start" data-go="splits">Planifier ma semaine avec un split ›</button>`}
     </section>
     ${hero}
+    ${recoveryCard()}
     ${weighCard()}
     ${others.length ? `<section class="stack"><div class="between"><h2 class="h2">Mes programmes</h2><button type="button" class="text-btn" data-go="programs">Tout voir</button></div>
       ${others.map(o => `<div class="row" style="gap:8px">${programItem(o).replace('class="list-item"', 'class="list-item grow"')}<button type="button" class="icon-btn ink" aria-label="Démarrer ${esc(o.name)}" data-action="start" data-id="${o.id}">${I.play}</button></div>`).join('')}</section>` : ''}
@@ -872,6 +1027,7 @@ function viewRecap() {
       ${s.records.map(r => { const t = topSet(doneSets(s.exercises.find(e => e.name === r))); return `<div class="between"><span>${esc(r)}</span><b class="num">${fmtKg(t.kg)} kg × ${t.reps}</b></div>`; }).join('')}</section>` : ''}
     <section class="stack"><h2 class="h2">Exercice par exercice</h2>${exRows}</section>
     ${Object.keys(msets).length ? `<section class="stack"><h2 class="h2">Muscles travaillés</h2>${muscleBars(msets, true)}</section>` : ''}
+    ${recoveryRecap(s)}
     <section class="card" style="gap:12px">
       <span class="label">Pesée du jour <span style="text-transform:none;letter-spacing:0;font-weight:500">(facultatif)</span></span>
       <div class="row" style="gap:8px"><label class="grow" style="display:flex"><span class="sr">Poids de corps en kg</span><input class="input num grow" inputmode="decimal" data-weight placeholder="${tw ? fmtKg(tw.kg) : 'kg'}" value="${tw ? fmtKg(tw.kg) : ''}"></label>
@@ -1051,7 +1207,7 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit };
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery };
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
 }

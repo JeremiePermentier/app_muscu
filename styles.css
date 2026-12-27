@@ -417,3 +417,10 @@ svg { flex-shrink: 0; }
 .weigh-card.due { border-color: var(--accent-bg-border); background: var(--accent-bg); }
 .weigh-card b.accent { color: var(--accent-bg-ink); }
 .badge.off svg { display: block; }
+
+/* Récupération */
+.reco-card { gap: 6px; padding: 16px; width: 100%; text-align: left; color: var(--text); }
+.reco-title { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.reco-note { font-size: 13px; line-height: 1.5; }
+.mbar.reco { grid-template-columns: 86px 1fr 86px; }
+.reco-day { text-align: right; font-weight: 600; white-space: nowrap; }

@@ -8,7 +8,9 @@ L'onglet **Programmes → Mon split** permet de répartir tes programmes sur la 
 
 Dans l'éditeur de programme, **+ Enchaîner en superset** relie un exercice au suivant : pendant la séance, tu passes de l'un à l'autre sans repos, et la pause (celle du dernier exercice du superset) ne démarre qu'à la fin du tour.
 
-L'onglet **Exercices** propose une bibliothèque d'une cinquantaine d'exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
+L'onglet **Exercices** propose une bibliothèque de plus de 120 exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
+
+La carte **Récupération** de l'accueil conseille le meilleur jour pour refaire une séance ou en enchaîner une autre, pauses comprises. Le calcul (dans `app.js`, section « Récupération ») part des séries faites par muscle : de 1 à 3 jours de repos selon le volume, un peu plus si un muscle est retravaillé trop tôt ou si les performances baissent, et un jour de pause après 3 jours d'affilée (ou plus si le split actif le prévoit). C'est une estimation : les exercices libres, absents de la bibliothèque, ne sont pas comptés.
 
 **Copier pour Alimentation** (à la fin d'une séance ou dans **Profil**) copie les séances et les pesées, à coller dans le journal de l'application Alimentation pour ajouter la dépense au budget du jour.
 
