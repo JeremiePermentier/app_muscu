@@ -505,3 +505,16 @@ svg { flex-shrink: 0; }
 @keyframes fx-drop { from { opacity: 0; transform: translateY(-120%); } }
 @keyframes fx-out { to { opacity: 0; transform: translateY(-120%); } }
 @keyframes fx-wiggle { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+
+/* ============ Coach ============ */
+.coach-card { gap: 12px; padding: 16px; }
+.coach-card .text-btn { align-self: center; }
+.coach-text { font-size: 15px; line-height: 1.5; }
+.coach-q { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--r-lg); }
+.coach-q summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 12px 14px; font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
+.coach-q summary::-webkit-details-marker { display: none; }
+.coach-q summary svg { color: var(--muted); }
+.coach-q[open] summary svg { transform: rotate(180deg); }
+.coach-q > div { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.coach-q b { color: var(--text); }
+[data-theme="brut"] .coach-q { box-shadow: var(--shadow-sm); }

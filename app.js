@@ -148,7 +148,7 @@ const sessionVolume = s => s.exercises.reduce((n, e) => n + doneSets(e).reduce((
 const MUSCLE_GROUPS = [
   ['Pecs', /pec/], ['Dos', /^dos|haut du dos|trapeze|lombaire/], ['Épaules', /epaule/],
   ['Biceps', /biceps|avant-bras/], ['Triceps', /triceps/], ['Quadriceps', /quadri/], ['Ischios', /ischio/],
-  ['Fessiers', /fessier|adducteur|abducteur/], ['Mollets', /mollet/], ['Abdos', /abdo|gainage|flechisseur/],
+  ['Fessiers', /fessier|adducteur|abducteur/], ['Mollets', /mollet/], ['Abdos', /abdo|oblique|gainage|flechisseur/],
 ];
 function muscleShare(exName) {
   const lib = findExercise(exName), out = {};
@@ -472,18 +472,20 @@ function suggestFor(name, target, count) {
   return { sets, inc, hit };
 }
 
+// Exercice d'un programme → exercice de séance, avec les charges suggérées
+function sessionExercise(e) {
+  const n = Math.max(1, e.sets), sug = suggestFor(e.name, e.reps, n);
+  return {
+    name: e.name, rest: e.rest, target: e.reps, ss: !!e.ss, inc: sug ? sug.inc : 0,
+    sets: Array.from({ length: n }, (_, i) => ({ kg: sug ? sug.sets[i].kg : null, reps: null, sr: sug ? sug.sets[i].reps : null, done: false })),
+  };
+}
 function startSession(programId) {
   const p = db.programs.find(x => x.id === programId);
   if (!p || !p.exercises.length) { toast('Ce programme n’a aucun exercice'); return; }
   db.active = {
     id: uid(), programId: p.id, name: p.name, start: Date.now(), idx: 0, rest: null,
-    exercises: p.exercises.map(e => {
-      const n = Math.max(1, e.sets), sug = suggestFor(e.name, e.reps, n);
-      return {
-        name: e.name, rest: e.rest, target: e.reps, ss: !!e.ss, inc: sug ? sug.inc : 0,
-        sets: Array.from({ length: n }, (_, i) => ({ kg: sug ? sug.sets[i].kg : null, reps: null, sr: sug ? sug.sets[i].reps : null, done: false })),
-      };
-    }),
+    exercises: p.exercises.map(sessionExercise),
   };
   save(); unlockAudio(); keepAwake(); go('session');
 }
@@ -670,6 +672,7 @@ function viewHome() {
     </section>
     ${hero}
     ${recoveryCard()}
+    ${coachCard()}
     ${weighCard()}
     ${others.length ? `<section class="stack"><div class="between"><h2 class="h2">Mes programmes</h2><button type="button" class="text-btn" data-go="programs">Tout voir</button></div>
       ${others.map(o => `<div class="row" style="gap:8px">${programItem(o).replace('class="list-item"', 'class="list-item grow"')}<button type="button" class="icon-btn ink" aria-label="Démarrer ${esc(o.name)}" data-action="start" data-id="${o.id}">${I.play}</button></div>`).join('')}</section>` : ''}
@@ -826,7 +829,7 @@ function viewExercise() {
     <div class="fig-hero">${exerciseSvg(e)}</div>
     <h1 class="ex-title">${esc(e.name)}</h1>
     <div class="chips">${e.muscles.map(m => `<span class="chip"><i class="fig-legend" aria-hidden="true"></i>${esc(m)}</span>`).join('')}<span class="chip muted">${esc(e.equip)}</span></div>
-    <div class="ex-facts"><div><b class="num">${e.sets}</b><span>séries</span></div><div><b class="num">${e.reps}</b><span>${e.name === 'Gainage' ? 'secondes' : 'reps'}</span></div><div><b class="num">${mmss(e.rest)}</b><span>repos</span></div></div>
+    <div class="ex-facts"><div><b class="num">${e.sets}</b><span>séries</span></div><div><b class="num">${e.reps}</b><span>${e.sec ? 'secondes' : 'reps'}</span></div><div><b class="num">${mmss(e.rest)}</b><span>repos</span></div></div>
     <section class="stack"><h2 class="h2">Conseils</h2><ol class="tips">${e.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></section>
     ${pick
       ? `<button type="button" class="btn" data-action="pick-ex" data-id="${esc(e.id)}">${I.plus} Ajouter à « ${esc(ui.draft.name.trim() || 'mon programme')} »</button>`
@@ -846,7 +849,7 @@ function viewSession() {
   const ssNext = inSS ? (a.idx < g1 ? a.exercises[a.idx + 1] : ssTarget(a.exercises, g0, g1) && a.exercises[ssTarget(a.exercises, g0, g1).x]) : null;
   const following = ssNext && ssNext !== ex ? ssNext : a.exercises[g1 + 1];
   const followLabel = ssNext && ssNext !== ex ? (a.idx < g1 ? 'Enchaîne' : 'Après repos') : 'Ensuite';
-  const isLast = a.idx === a.exercises.length - 1;
+  const isLast = a.idx === a.exercises.length - 1, sec = !!(findExercise(ex.name) || {}).sec;
   const rows = ex.sets.map((s, i) => {
     const p = prev[i];
     const cls = s.done ? 'done' : i === cur ? 'current' : '';
@@ -880,10 +883,10 @@ function viewSession() {
           ${best ? `<span class="chip" style="font-size:12px">${I.trophy} Record ${fmtKg(best.kg)} kg × ${best.reps}</span>` : ''}
           ${inSS ? `<span class="chip ss-chip" style="font-size:12px">Superset ${a.idx - g0 + 1}/${g1 - g0 + 1}</span>` : ''}
           <span class="chip" style="font-size:12px">${inSS && a.idx < g1 ? 'Sans repos' : 'Repos ' + mmss(a.exercises[g1].rest)}</span>
-          <span class="chip" style="font-size:12px">Objectif ${ex.target} reps</span>
+          <span class="chip" style="font-size:12px">Objectif ${ex.target} ${sec ? 's' : 'reps'}</span>
           ${ex.inc ? `<span class="chip ss-chip" style="font-size:12px">${I.up} +${fmtKg(ex.inc)} kg · objectif atteint la dernière fois</span>` : ''}
         </div>
-        <div class="sets-head"><span>#</span><span>Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">Reps</span><span></span></div>
+        <div class="sets-head"><span>#</span><span>Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">${sec ? 'Sec.' : 'Reps'}</span><span></span></div>
         ${rows}
         <div class="grid2" style="gap:8px">
           <button type="button" class="dashed" data-action="add-set">+ Série</button>
@@ -891,6 +894,7 @@ function viewSession() {
         </div>
       </section>
       ${following ? `<div class="list-item"><span class="label">${followLabel}</span><span class="grow item-title">${esc(following.name)}</span><span class="item-sub">${following.sets.length} × ${following.target}</span></div>` : ''}
+      ${isLast ? absFinisherBtn() : ''}
       <button type="button" class="btn danger small" data-action="del-active">${ui.confirm === 'del-active' ? 'Confirmer la suppression' : 'Supprimer cette séance'}</button>
     </main>
     <div class="session-foot">
@@ -1222,7 +1226,7 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery };
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery, coach: viewCoach };
   $app.classList.remove('enter');
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
@@ -1275,6 +1279,7 @@ $app.addEventListener('click', e => {
   if (!t || t.tagName === 'INPUT') return;
   const act = t.dataset.action, a = db.active;
   const needConfirm = key => { if (ui.confirm === key) { ui.confirm = null; return false; } ui.confirm = key; render(); $app.querySelectorAll(`[data-action="${key}"]`).forEach(b => fxClass(b, 'fx-shake')); setTimeout(() => { if (ui.confirm === key) { ui.confirm = null; render(); } }, 3500); return true; };
+  if (coachAction(act, t.dataset)) return;
   switch (act) {
     case 'start':
       if (db.active) { toast('Une séance est déjà en cours'); go('session'); break; }
@@ -1366,11 +1371,11 @@ $app.addEventListener('click', e => {
     case 'reset': if (needConfirm('reset')) break; db = SEED(); save(); applyTheme(); go('home'); toast('Application réinitialisée'); break;
     case 'lib-group': ui.lib.group = t.dataset.g; render(); break;
     case 'open-ex': {
-      const from = ui.view === 'session' ? 'session' : 'library';
-      if (from === 'session') ui.lib.pick = false;
+      const from = ['session', 'coach'].includes(ui.view) ? ui.view : 'library';
+      if (from !== 'library') ui.lib.pick = false;
       go('exercise', { exId: t.dataset.id, addOpen: false, exBack: from }); break;
     }
-    case 'ex-back': go(ui.exBack === 'session' && db.active ? 'session' : 'library'); break;
+    case 'ex-back': go(ui.exBack === 'coach' ? 'coach' : ui.exBack === 'session' && db.active ? 'session' : 'library'); break;
     case 'add-open': ui.addOpen = !ui.addOpen; render(); break;
     case 'add-to-prog': {
       const p = db.programs.find(x => x.id === t.dataset.id), e = findExercise(ui.exId);

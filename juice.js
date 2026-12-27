@@ -135,7 +135,7 @@ const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
 function celebrateSet(from, s, setNo, record, exName) {
   const x = from ? from.left + from.width / 2 : innerWidth / 2, y = from ? from.top + from.height / 2 : innerHeight / 2;
   burst(x, y, record ? 24 : 14);
-  floatText(x - 40, y - 10, s.kg > 0 ? `+${fmtKg(Math.round(s.kg * s.reps))} kg` : `+${s.reps} reps`);
+  floatText(x - 40, y - 10, s.kg > 0 ? `+${fmtKg(Math.round(s.kg * s.reps))} kg` : `+${s.reps} ${(findExercise(exName) || {}).sec ? 's' : 'reps'}`);
   if (record) { recordBanner(exName, s.kg); confetti(50); sfx.record(); buzz([30, 40, 30, 40, 80]); }
   else { sfx.set(setNo); buzz(18); }
 }
