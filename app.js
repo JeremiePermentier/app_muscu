@@ -214,7 +214,7 @@ function nextProgram() {
 }
 function daysSince(programId) {
   for (let i = db.history.length - 1; i >= 0; i--) {
-    if (db.history[i].programId === programId) {
+    if (db.history[i].programId === programId || db.history[i].withId === programId) {
       const d = Math.round((startOfDay(Date.now()) - startOfDay(db.history[i].start)) / 86400000);
       return d === 0 ? 'Auj.' : 'J-' + d;
     }
@@ -406,7 +406,10 @@ function waitWhy(it, rest) {
 
 // Conseil principal ; avec un split actif, on vérifie que la séance prévue tombe assez tard
 function recoveryAdvice() {
-  const plan = recoveryPlan(), { best, rest, items } = plan;
+  const plan = recoveryPlan(), { rest, items } = plan;
+  // Une petite séance seule n'est pas un bon conseil : on nomme la séance groupée
+  const pair = plan.best && pairShort(plan.best.p, plan.best.inDays), host = pair && pair.p.parts && items.find(x => x.p.id === pair.p.id);
+  const best = host ? { ...host, p: pair.p, inDays: pair.inDays } : plan.best;
   if (!best) return null;
   const sp = splitPlan();
   if (sp && sp.program) {
@@ -487,11 +490,12 @@ function sessionExercise(e) {
     sets: Array.from({ length: n }, (_, i) => ({ kg: sug ? sug.sets[i].kg : null, reps: null, sr: sug ? sug.sets[i].reps : null, done: false })),
   };
 }
-function startSession(programId) {
-  const p = db.programs.find(x => x.id === programId);
+function startSession(programId, withId) {
+  const main = db.programs.find(x => x.id === programId), small = withId && db.programs.find(x => x.id === withId);
+  const p = main && small ? joinPrograms(main, small) : main;
   if (!p || !p.exercises.length) { toast('Ce programme n’a aucun exercice'); return; }
   db.active = {
-    id: uid(), programId: p.id, name: p.name, start: Date.now(), idx: 0, rest: null,
+    id: uid(), programId: p.id, ...(p.parts ? { withId: small.id } : {}), name: p.name, start: Date.now(), idx: 0, rest: null,
     exercises: p.exercises.map(sessionExercise),
   };
   save(); unlockAudio(); keepAwake(); go('session');
@@ -684,7 +688,7 @@ function finishSession() {
     db.active = null; save(); releaseAwake(); go('home'); toast('Séance annulée (aucune série validée)'); return;
   }
   const records = recordsOf(exercises, null);
-  db.history.push({ id: a.id, programId: a.programId, name: a.name, start: a.start, end: Date.now(), exercises, records });
+  db.history.push({ id: a.id, programId: a.programId, ...(a.withId ? { withId: a.withId } : {}), name: a.name, start: a.start, end: Date.now(), exercises, records });
   db.active = null; save(); releaseAwake();
   go('recap', { detailId: a.id });
   confetti(records.length ? 110 : 70); sfx.finish(); buzz([40, 60, 40, 60, 120]);
@@ -758,20 +762,23 @@ function viewHome() {
   const plan = splitPlan();
   // Sans split : la séance dont les muscles ont récupéré en premier, sinon la rotation habituelle
   const reco = !plan && db.history.length ? recoveryPlan().best : null;
-  const p = plan ? plan.program : reco ? reco.p : nextProgram();
+  const planned = plan ? plan.program : reco ? reco.p : nextProgram();
+  // Une petite séance est groupée avec une vraie ; le jour prévu par un split ne bouge pas
+  const pick = pairShort(planned, plan ? plan.inDays : reco ? reco.inDays : 0, !!plan), p = pick.p;
   const goal = plan ? splitCount(plan.sp) : db.settings.weeklyGoal;
   const name = db.settings.name.trim();
-  const others = db.programs.filter(x => !p || x.id !== p.id);
+  const others = db.programs.filter(x => !p || !(p.parts || [p]).some(y => y.id === x.id));
   let hero = '';
   if (p) {
     const sets = p.exercises.reduce((n, e) => n + Number(e.sets || 0), 0);
     const mins = programDuration(p).min;
     hero = `<section class="card hero">
-      <div class="between"><span class="label accent">${esc(plan ? plan.label : reco ? 'Conseillé ' + whenLabel(reco.inDays) : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
+      <div class="between"><span class="label accent">${esc(plan ? plan.label : reco ? 'Conseillé ' + whenLabel(pick.inDays) : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
       <h1 class="hero-title">${esc(p.name)}</h1>
       ${p.tags && p.tags.length ? `<div class="chips">${p.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="stats"><div><b>${p.exercises.length}</b><span>exercices</span></div><div><b>${sets}</b><span>séries</span></div><div><b>${daysSince(p.id)}</b><span>dernière fois</span></div></div>
-      <button type="button" class="btn" data-action="start" data-id="${p.id}">${I.play} Démarrer la séance</button>
+      <button type="button" class="btn" data-action="start" data-id="${p.id}" ${p.parts ? `data-with="${esc(p.parts[1].id)}"` : ''}>${I.play} Démarrer la séance</button>
+      ${p.parts ? `<button type="button" class="text-btn" data-action="start" data-id="${esc(p.parts[1].id)}">Seulement ${esc(p.parts[1].name)} (~${programDuration(p.parts[1]).min} min)</button>` : ''}
     </section>`;
   } else if (plan) {
     hero = `<div class="empty">Ton split « ${esc(plan.sp.name)} » ne contient aucune séance.<br><button type="button" class="btn small" style="margin-top:14px" data-action="edit-split" data-id="${plan.sp.id}">Modifier le split</button></div>`;
@@ -795,7 +802,7 @@ function viewHome() {
       ${plan ? '' : `<button type="button" class="text-btn" style="align-self:flex-start" data-go="splits">Planifier ma semaine avec un split ›</button>`}
     </section>
     ${hero}
-    ${gymCard(p, plan ? plan.inDays : reco ? reco.inDays : 0)}
+    ${gymCard(p, pick.inDays, pick.alone)}
     ${recoveryCard()}
     ${coachCard()}
     ${weighCard()}
@@ -1415,7 +1422,7 @@ $app.addEventListener('click', e => {
   switch (act) {
     case 'start':
       if (db.active) { toast('Une séance est déjà en cours'); go('session'); break; }
-      startSession(t.dataset.id); break;
+      startSession(t.dataset.id, t.dataset.with); break;
     case 'validate': validateSet(Number(t.dataset.i), t.getBoundingClientRect()); break;
     case 'add-set': { const ex = a.exercises[a.idx], l = ex.sets[ex.sets.length - 1]; ex.sets.push({ kg: l ? l.kg : null, reps: null, sr: l ? l.sr : null, done: false }); save(); render(); fxClass([...$app.querySelectorAll('.set')].pop(), 'fx-bump'); break; }
     case 'del-set': { const ex = a.exercises[a.idx]; if (ex.sets.length > 1) { ex.sets.pop(); save(); render(); } break; }

@@ -35,7 +35,7 @@ function coachBalance(now = Date.now()) {
 
 // Quoi faire pour un muscle : refaire une séance qui le travaille déjà, compléter un programme, ou créer une séance
 function coachPlan(g, bal, plan = recoveryPlan()) {
-  const progs = plan.items.map(it => ({ it, p: it.p, sets: plannedSets(it.p, g), perWeek: bal.list.filter(s => s.programId === it.p.id).length / bal.weeks }));
+  const progs = plan.items.map(it => ({ it, p: it.p, sets: plannedSets(it.p, g), perWeek: bal.list.filter(s => s.programId === it.p.id || s.withId === it.p.id).length / bal.weeks }));
   // Un exercice absent du programme, et si possible de tous les autres, pour varier
   const inside = (p, e) => p.exercises.some(x => normName(x.name) === normName(e.name));
   const pick = p => { const l = COACH[g].ex.map(findExercise).filter(e => e && !inside(p, e)); return l.find(e => !db.programs.some(q => inside(q, e))) || l[0]; };
@@ -111,11 +111,12 @@ function absSection() {
   const done = muscleSets(weekSessions(0)).Abdos || 0;
   const plan = recoveryPlan(), rec = plan.muscles.Abdos;
   const left = Math.max(0, ABS_START - done), act = coachPlan('Abdos', coachBalance(), plan);
+  const next = plan.best && pairShort(plan.best.p, plan.best.inDays);
   const resting = rec && !rec.ready ? whenLabel(dayDiff(rec.day, Date.now())) : '';
   const status = !left && resting ? `Ta dose de départ est faite cette semaine. Laisse-les récupérer : pas avant ${resting}.`
     : !left ? 'Ta dose de départ est faite cette semaine. Tu peux monter vers 10 séries si tu récupères bien.'
     : resting ? `Laisse-les récupérer : prochain passage à partir de ${resting}, à la fin de ta séance.`
-    : `Encore ${fmtSets(left)} série${left > 1 ? 's' : ''} cette semaine. Le bon moment : à la fin de ta prochaine séance${plan.best ? ` (${plan.best.p.name}, ${whenLabel(plan.best.inDays)})` : ''}.`;
+    : `Encore ${fmtSets(left)} série${left > 1 ? 's' : ''} cette semaine. Le bon moment : à la fin de ta prochaine séance${next ? ` (${next.p.name}, ${whenLabel(next.inDays)})` : ''}.`;
   return `<section class="stack" id="abdos"><h2 class="h2">Tes abdos</h2>
     <div class="card coach-card">
       <div class="between"><span class="item-title">Cette semaine</span><span class="muted num" style="font-size:13px">${fmtSets(done)} / ${ABS_START} séries</span></div>
