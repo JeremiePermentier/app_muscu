@@ -523,3 +523,12 @@ svg { flex-shrink: 0; }
 .recap-ex .link-btn, .detail-ex .link-btn { flex: none; margin: 0; }
 .fix { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
 .fix .input { min-width: 0; width: 0; text-align: center; }
+
+/* Ma salle */
+.gym-line { line-height: 1.45; }
+.gym-day { padding: 14px; gap: 12px; }
+.gym-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gym-times .input { min-width: 0; padding: 0 6px; text-align: center; -webkit-appearance: none; appearance: none; }
+.gym-closed { gap: 8px; min-height: 32px; font-size: 14px; color: var(--muted); }
+.gym-closed input { width: 20px; height: 20px; accent-color: var(--accent-ink); }
+.gym-warn { margin: 0; padding: 12px 14px; border: var(--bw) solid var(--danger-border); border-radius: var(--r-lg); font-size: 14px; line-height: 1.45; }

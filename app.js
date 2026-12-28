@@ -5,7 +5,7 @@ const KEY = 'muscu-v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 const SEED = () => ({
-  settings: { name: '', weeklyGoal: 4, theme: 'volt', activeSplit: null, sfx: true },
+  settings: { name: '', weeklyGoal: 4, theme: 'volt', activeSplit: null, sfx: true, gym: null },
   // Split : planning de la semaine, du lundi (0) au dimanche (6) ; chaque jour = id de programme ou null (repos)
   splits: [],
   programs: [
@@ -700,7 +700,7 @@ function viewHome() {
   let hero = '';
   if (p) {
     const sets = p.exercises.reduce((n, e) => n + Number(e.sets || 0), 0);
-    const mins = Math.round(p.exercises.reduce((n, e) => n + e.sets * (Number(e.rest || 0) + 45), 0) / 60);
+    const mins = programDuration(p).min;
     hero = `<section class="card hero">
       <div class="between"><span class="label accent">${esc(plan ? plan.label : reco ? 'Conseillé ' + whenLabel(reco.inDays) : 'Au programme')}</span><span class="muted" style="font-size:13px;white-space:nowrap">~${mins} min</span></div>
       <h1 class="hero-title">${esc(p.name)}</h1>
@@ -730,6 +730,7 @@ function viewHome() {
       ${plan ? '' : `<button type="button" class="text-btn" style="align-self:flex-start" data-go="splits">Planifier ma semaine avec un split ›</button>`}
     </section>
     ${hero}
+    ${gymCard(p, plan ? plan.inDays : reco ? reco.inDays : 0)}
     ${recoveryCard()}
     ${coachCard()}
     ${weighCard()}
@@ -934,6 +935,7 @@ function viewSession() {
       ${restMini()}
     </header>
     <main class="session-body">
+      ${gymWarning()}
       <section class="card" style="padding:18px 16px;gap:14px">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:6px"><span class="label">Exercice ${a.idx + 1} / ${a.exercises.length}</span><h1 class="ex-title">${esc(ex.name)}</h1></div>
@@ -1263,6 +1265,7 @@ function viewProfile() {
     <button type="button" class="switch-row" role="switch" aria-checked="${!!db.settings.sfx}" data-action="sfx"><span class="col"><span class="item-title">Sons d’effet</span><span class="item-sub">Séries, records, fin de séance. Le signal de fin de repos reste actif.</span></span><span class="switch" aria-hidden="true"></span></button>
     <label class="field"><span>Prénom</span><input class="input" data-setting="name" value="${esc(db.settings.name)}" placeholder="Ton prénom" autocomplete="given-name"></label>
     <label class="field"><span>Objectif de séances par semaine</span><input class="input num" inputmode="numeric" data-setting="weeklyGoal" value="${esc(db.settings.weeklyGoal)}"></label>
+    ${gymSection()}
     ${weightSection()}
     <section class="stack">
       <h2 class="h2">Sauvegarde</h2>
@@ -1340,7 +1343,7 @@ $app.addEventListener('click', e => {
   if (!t || t.tagName === 'INPUT') return;
   const act = t.dataset.action, a = db.active;
   const needConfirm = key => { if (ui.confirm === key) { ui.confirm = null; return false; } ui.confirm = key; render(); $app.querySelectorAll(`[data-action="${key}"]`).forEach(b => fxClass(b, 'fx-shake')); setTimeout(() => { if (ui.confirm === key) { ui.confirm = null; render(); } }, 3500); return true; };
-  if (coachAction(act, t.dataset)) return;
+  if (coachAction(act, t.dataset) || gymAction(act)) return;
   switch (act) {
     case 'start':
       if (db.active) { toast('Une séance est déjà en cours'); go('session'); break; }
@@ -1500,6 +1503,7 @@ $app.addEventListener('keydown', e => {
 
 $app.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.gym != null) { gymInput(t); return; }
   if (t.dataset.wgoal != null) {
     const g = parseNum(t.value);
     if (t.value.trim() === '') { db.settings.weightGoal = null; db.settings.weightGoalFrom = null; }

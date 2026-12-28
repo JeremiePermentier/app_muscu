@@ -16,6 +16,8 @@ La carte **Récupération** de l'accueil conseille le meilleur jour pour refaire
 
 L'écran **Coach** (carte de l'accueil) compare les séries par muscle des 4 dernières semaines à un repère de 10 par semaine, signale les muscles délaissés et propose quoi faire : refaire une séance, compléter un programme ou en créer un. Il explique aussi quand et combien travailler les abdos, et la séance propose de finir par eux quand ils sont en retard. Le code et les seuils sont dans `coach.js`.
 
+**Profil → Ma salle** enregistre les horaires de la salle (semaine, samedi, dimanche), le trajet, le temps de vestiaire et l'heure du travail. L'accueil conseille alors une heure de départ, d'après la durée moyenne des 3 dernières fois et l'habitude d'y aller le matin ou non, et la séance prévient si les séries restantes ne tiennent plus dans le temps. Tout est calculé sur le téléphone, sans position ni réseau (`gym.js`).
+
 **Copier pour Alimentation** (à la fin d'une séance ou dans **Profil**) copie les séances et les pesées, à coller dans le journal de l'application Alimentation pour ajouter la dépense au budget du jour.
 
 Quatre thèmes sont proposés dans **Profil → Thème** : Volt (sombre, jaune-vert), Craie (clair, orange), Abysse (bleu nuit, cyan) et Brut (néo-brutaliste). Leurs couleurs sont définies en haut de `styles.css`. Sur iPhone, la couleur de la barre d'état (heure, batterie) ne se met à jour qu'au prochain lancement de l'app. Pense à les exporter de temps en temps depuis **Profil → Exporter mes données**.
