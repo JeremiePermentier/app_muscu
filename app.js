@@ -525,9 +525,74 @@ function validateSet(i, from) {
     return;
   }
   if (!allDone && ex.rest > 0) {
-    a.rest = { endsAt: Date.now() + ex.rest * 1000, total: ex.rest, label: `Série ${i + 1} validée · ${fmtKg(s.kg)} kg × ${s.reps}` };
+    a.rest = { endsAt: Date.now() + ex.rest * 1000, total: ex.rest, label: `Série ${i + 1} validée · ${isTimed(ex) ? `${s.kg > 0 ? fmtKg(s.kg) + ' kg × ' : ''}${s.reps} s` : `${fmtKg(s.kg)} kg × ${s.reps}`}` };
     save(); unlockAudio(); go('rest');
   } else { save(); render(); bumpSet(i); }
+}
+
+/* Chrono des exercices tenus (gainage…) : préparation, puis décompte ; la série se valide seule à la fin.
+   ui.hold = { i: série, startsAt: début réel, total: secondes visées, go: départ signalé,
+   sides: nombre de côtés à faire (planche latérale : 2), side: côté en cours } */
+const HOLD_PREP = 5;
+const isTimed = ex => !!(findExercise(ex.name) || {}).sec;
+function startHold() {
+  const a = db.active, ex = a.exercises[a.idx], i = ex.sets.findIndex(s => !s.done);
+  if (i < 0) return;
+  const s = ex.sets[i], p = (lastSetsFor(ex.name) || [])[i];
+  a.rest = null; save(); unlockAudio(); keepAwake();
+  go('hold', { hold: { i, startsAt: Date.now() + HOLD_PREP * 1000, total: s.reps || s.sr || (p && p.reps) || Number(ex.target) || 30, go: false, side: 1, sides: findExercise(ex.name).sides || 1 } });
+}
+// done : temps atteint ; sinon arrêt avant la fin, qui enregistre les secondes tenues (rien pendant la préparation)
+function endHold(done) {
+  const h = ui.hold, a = db.active, held = Math.floor((Date.now() - h.startsAt) / 1000);
+  if (!done && held < 1) { ui.hold = null; go('session', null, 'prev'); return; }
+  if (h.side < h.sides) { // autre côté, aussi longtemps que le premier
+    if (!done) h.total = Math.min(held, h.total);
+    h.side++; h.go = false; h.startsAt = Date.now() + HOLD_PREP * 1000; render(); return;
+  }
+  ui.hold = null; ui.view = 'session';
+  const s = a.exercises[a.idx].sets[h.i];
+  s.reps = done ? h.total : Math.min(held, h.total);
+  validateSet(h.i, null);
+}
+// Affichage du moment : préparation (compte à rebours) ou effort (temps restant)
+function holdState() {
+  const h = ui.hold, t = (Date.now() - h.startsAt) / 1000, prep = t < 0;
+  return { prep, left: prep ? -t : h.total - t, part: prep ? 1 : Math.max(0, 1 - t / h.total) };
+}
+let lastHoldSec = 0;
+function tickHold() {
+  const h = ui.hold, st = holdState(), visible = document.visibilityState === 'visible';
+  if (!st.prep && !h.go) { h.go = true; render(); if (visible) { beep([0]); bigWord('GO !'); } return; }
+  if (!st.prep && st.left <= 0) { if (visible) beep(); endHold(true); return; }
+  const n = Math.ceil(st.left), el = $app.querySelector('[data-tick="hold"]');
+  if (el) el.textContent = st.prep ? n : mmss(n);
+  const ring = $app.querySelector('[data-tick="hold-ring"]');
+  if (ring) ring.setAttribute('stroke-dashoffset', 2 * Math.PI * 132 * (1 - st.part));
+  if (n !== lastHoldSec) { lastHoldSec = n; if (n <= 3 && visible) { fxClass(el, 'fx-bump'); sfx.tick(); } }
+}
+function viewHold() {
+  const a = db.active, h = ui.hold, ex = a.exercises[a.idx], st = holdState(), C = 2 * Math.PI * 132, n = Math.ceil(st.left);
+  return `<div class="rest">
+    <div class="between">
+      <button type="button" class="icon-btn" aria-label="Annuler le chrono" data-action="hold-cancel">${I.back}</button>
+      <span class="rest-badge">Série ${h.i + 1} / ${ex.sets.length}${h.sides > 1 ? ` · côté ${h.side} / ${h.sides}` : ''}</span>
+      <div style="width:44px"></div>
+    </div>
+    <div class="col" style="align-items:center;gap:18px">
+      <h1 class="ex-title" style="text-align:center">${esc(ex.name)}</h1>
+      <span class="label ${st.prep ? '' : 'accent'}" style="letter-spacing:.14em" role="status">${st.prep ? (h.side > 1 ? 'Change de côté' : 'Mets-toi en position') : 'Tiens bon'}</span>
+      <div class="ring">
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+          <circle class="track" cx="150" cy="150" r="132" fill="none" stroke-width="18"/>
+          <circle class="fg" data-tick="hold-ring" cx="150" cy="150" r="132" fill="none" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - st.part)}" transform="rotate(-90 150 150)"/>
+        </svg>
+        <div class="col" style="align-items:center;gap:0"><span class="ring-time num" data-tick="hold" role="timer" aria-live="off">${st.prep ? n : mmss(n)}</span><span class="muted" style="font-size:14px">objectif ${h.total} s</span></div>
+      </div>
+      <div class="grid2"><button type="button" class="big-btn" data-action="hold-adj" data-d="-5">−5 s</button><button type="button" class="big-btn" data-action="hold-adj" data-d="5">+5 s</button></div>
+    </div>
+    <button type="button" class="btn ${st.prep ? 'secondary' : ''}" data-action="${st.prep ? 'hold-cancel' : 'hold-stop'}">${st.prep ? 'Annuler' : h.side < h.sides ? 'Arrêter ce côté' : 'Arrêter et valider'}</button>
+  </div>`;
 }
 const bumpSet = i => fxClass($app.querySelectorAll('.check')[i], 'fx-bump');
 
@@ -644,9 +709,9 @@ function unlockAudio() {
     if (actx.state === 'suspended') actx.resume();
   } catch (e) { /* audio indisponible */ }
 }
-function beep() {
+function beep(times = [0, 0.25, 0.5]) {
   if (!actx) return;
-  [0, 0.25, 0.5].forEach((t, i) => {
+  times.forEach((t, i) => {
     const o = actx.createOscillator(), g = actx.createGain();
     o.frequency.value = i === 2 ? 1320 : 880; o.type = 'sine';
     g.gain.setValueAtTime(0.0001, actx.currentTime + t);
@@ -951,6 +1016,7 @@ function viewSession() {
         </div>
         <div class="sets-head"><span>#</span><span>Préc.</span><span style="text-align:center">kg</span><span style="text-align:center">${sec ? 'Sec.' : 'Reps'}</span><span></span></div>
         ${rows}
+        ${sec && cur >= 0 ? `<button type="button" class="btn" data-action="hold-start">${I.play} Chrono · série ${cur + 1}</button>` : ''}
         <div class="grid2" style="gap:8px">
           <button type="button" class="dashed" data-action="add-set">+ Série</button>
           <button type="button" class="dashed" data-action="del-set" ${ex.sets.length <= 1 ? 'disabled style="opacity:.4"' : ''}>− Série</button>
@@ -1290,7 +1356,8 @@ function viewProfile() {
 function render() {
   if ((ui.view === 'session' || ui.view === 'rest') && !db.active) ui.view = 'home';
   if (ui.view === 'rest' && !db.active.rest) ui.view = 'session';
-  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery, coach: viewCoach };
+  if (ui.view === 'hold' && !(db.active && ui.hold)) ui.view = db.active ? 'session' : 'home';
+  const views = { home: viewHome, programs: viewPrograms, edit: viewEdit, session: viewSession, rest: viewRest, hold: viewHold, history: viewHistory, detail: viewDetail, recap: viewRecap, profile: viewProfile, library: viewLibrary, exercise: viewExercise, splits: viewSplits, splitEdit: viewSplitEdit, recovery: viewRecovery, coach: viewCoach };
   $app.classList.remove('enter');
   $app.innerHTML = (views[ui.view] || viewHome)();
   startFigAnim();
@@ -1303,6 +1370,7 @@ function tick() {
   if (!a) return;
   const el = $app.querySelector('[data-tick="elapsed"]');
   if (el) el.textContent = clock((Date.now() - a.start) / 1000);
+  if (ui.hold) { tickHold(); return; }
   if (a.rest) {
     const left = (a.rest.endsAt - Date.now()) / 1000;
     if (left <= 0) {
@@ -1356,6 +1424,14 @@ $app.addEventListener('click', e => {
     case 'finish': if (needConfirm('finish')) break; finishSession(); break;
     case 'del-active': if (needConfirm('del-active')) break; db.active = null; save(); releaseAwake(); go('home'); toast('Séance supprimée, rien n’a été enregistré'); break;
     case 'rest-adj': a.rest.endsAt += Number(t.dataset.d) * 1000; a.rest.total = Math.max(a.rest.total + Number(t.dataset.d), 1); save(); tick(); fxClass($app.querySelector('[data-tick="rest"]'), 'fx-bump'); break;
+    case 'hold-start': startHold(); break;
+    case 'hold-cancel': ui.hold = null; go('session', null, 'prev'); break;
+    case 'hold-stop': if (ui.hold) endHold(false); break;
+    case 'hold-adj': {
+      const h = ui.hold; if (!h) break;
+      const held = Math.max(0, Math.ceil((Date.now() - h.startsAt) / 1000));
+      h.total = Math.max(5, held + 1, h.total + Number(t.dataset.d)); render(); break;
+    }
     case 'skip-rest': a.rest = null; save(); go('session'); break;
     case 'hist-ex': ui.histEx = t.dataset.name; render(); $app.querySelector('.chart')?.classList.add('draw'); break;
     case 'vol-week': ui.volWeek = Number(t.dataset.w); render(); break;

@@ -560,7 +560,7 @@ const EXERCISES = [
   { name: 'Dead bug', group: 'Abdos', muscles: ['Abdominaux', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 10, rest: 45,
     tips: ['Sur le dos, bras tendus vers le plafond, genoux à 90°', 'Allonge un bras et la jambe opposée, puis change de côté', 'Garde le bas du dos plaqué au sol (reps = par côté)'],
     scene: { props: '', moving: [], a: { S: [60, 122], P: [98, 124], E: [60, 100], W: [60, 78], K: [98, 94], A: [128, 94], E2: [62, 100], W2: [62, 78], K2: [100, 94], A2: [130, 94] }, b: { K: [127, 117], A: [157, 113], E2: [40, 112], W2: [19, 105] } } },
-  { name: 'Planche latérale', group: 'Abdos', muscles: ['Obliques', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 30, rest: 45, sec: true,
+  { name: 'Planche latérale', group: 'Abdos', muscles: ['Obliques', 'Gainage'], equip: 'Poids du corps', sets: 3, reps: 30, rest: 45, sec: true, sides: 2,
     tips: ['Appui sur un avant-bras, coude sous l’épaule', 'Corps aligné, hanches hautes', 'Fais les deux côtés (reps = secondes par côté)'],
     scene: { props: '', moving: [], a: { A: [40, 125], K: [69, 118], P: [98, 111], S: [135, 98], E: [138, 121], W: [156, 125], E2: [132, 76], W2: [130, 54] }, b: { K: [69, 114], P: [98, 104], S: [135, 96] } } },
   { name: 'Crunch bicyclette', group: 'Abdos', muscles: ['Abdominaux', 'Obliques'], equip: 'Poids du corps', sets: 3, reps: 20, rest: 45,

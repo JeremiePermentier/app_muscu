@@ -10,6 +10,8 @@ Dans l'éditeur de programme, **+ Enchaîner en superset** relie un exercice au 
 
 L'onglet **Exercices** propose une bibliothèque de plus de 130 exercices illustrés (animation, muscles, conseils), que tu peux ajouter à un programme depuis sa fiche ou depuis l'éditeur de programme (**+ Depuis la bibliothèque**). L'illustration s'affiche aussi pendant la séance.
 
+Les exercices tenus en secondes (gainage, planche latérale…) ont un bouton **Chrono** : 5 secondes pour se placer, puis le décompte jusqu'à l'objectif. À la fin, un signal sonne, la série est validée et le repos démarre. L'arrêter avant enregistre les secondes tenues.
+
 Pendant la séance, **Changer** remplace l'exercice affiché par un autre, sans toucher au programme : les séries déjà validées sont gardées. Le même bouton, dans le bilan de fin de séance et dans le détail d'une séance de l'historique, corrige un exercice après coup, avec ses charges et ses répétitions.
 
 La carte **Récupération** de l'accueil conseille le meilleur jour pour refaire une séance ou en enchaîner une autre, pauses comprises. Le calcul (dans `app.js`, section « Récupération ») part des séries faites par muscle : de 1 à 3 jours de repos selon le volume (toujours au moins un jour complet pour un muscle ciblé), un peu plus si un muscle est retravaillé trop tôt ou si les performances baissent, et un jour de pause après 3 jours d'affilée (ou plus si le split actif le prévoit). C'est une estimation : les exercices libres, absents de la bibliothèque, ne sont pas comptés.
