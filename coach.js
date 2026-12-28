@@ -39,16 +39,18 @@ function coachPlan(g, bal, plan = recoveryPlan()) {
   // Un exercice absent du programme, et si possible de tous les autres, pour varier
   const inside = (p, e) => p.exercises.some(x => normName(x.name) === normName(e.name));
   const pick = p => { const l = COACH[g].ex.map(findExercise).filter(e => e && !inside(p, e)); return l.find(e => !db.programs.some(q => inside(q, e))) || l[0]; };
-  const addTo = x => { const ex = x && pick(x.p); return ex ? { kind: 'add', p: x.p, ex, when: x.it.inDays } : null; };
+  // Pas avant que le muscle lui-même ait récupéré, même si la séance est possible plus tôt
+  const m = plan.muscles[g], ready = m && !m.ready ? dayDiff(m.day, Date.now()) : 0;
+  const addTo = x => { const ex = x && pick(x.p); return ex ? { kind: 'add', p: x.p, ex, ready } : null; };
   if (g === 'Abdos') {
     // Les abdos s'ajoutent à n'importe quelle séance : on vise deux programmes différents, donc deux passages
     const withAbs = progs.filter(x => hasDirect(x.p.exercises, g));
     if (withAbs.length < 2) { const a = addTo(progs.find(x => !withAbs.includes(x))); if (a) return { ...a, again: withAbs.length > 0 }; }
-    if (withAbs[0]) return { kind: 'do', p: withAbs[0].p, sets: withAbs[0].sets, when: withAbs[0].it.inDays };
+    if (withAbs[0]) return { kind: 'do', p: withAbs[0].p, sets: withAbs[0].sets, when: Math.max(ready, withAbs[0].it.inDays) };
   }
   const by = progs.filter(x => hasDirect(x.p.exercises, g)).sort((a, b) => b.sets - a.sets);
   const rare = by.find(x => x.sets >= 3 && x.perWeek < 1);
-  if (rare) return { kind: 'do', p: rare.p, sets: rare.sets, when: rare.it.inDays };
+  if (rare) return { kind: 'do', p: rare.p, sets: rare.sets, when: Math.max(ready, rare.it.inDays) };
   return addTo(by[0]) || (by[0] ? { kind: 'more', p: by[0].p } : { kind: 'new', tpl: COACH[g].tpl });
 }
 
@@ -62,7 +64,7 @@ function coachAdvice() {
     const act = coachPlan(g, bal, plan), key = act.kind + (act.p ? act.p.id : act.tpl);
     // Une même séance règle souvent plusieurs muscles (jambes) : une seule carte
     const same = act.kind !== 'add' && cards.find(c => c.key === key);
-    if (same) same.groups.push(g); else cards.push({ key, groups: [g], act });
+    if (same) { same.groups.push(g); if (act.kind === 'do') same.act.when = Math.max(same.act.when, act.when); } else cards.push({ key, groups: [g], act });
   });
   return {
     bal, low, cards: cards.slice(0, 3),
@@ -84,7 +86,7 @@ function coachPriority({ groups, act }, bal) {
   const g = groups[0], n = act.ex ? act.ex.sets : 0;
   const text = {
     do: () => `Fais « ${act.p.name} » chaque semaine : cette séance contient déjà ce qu’il faut. Prochain bon moment : ${whenLabel(act.when)}.`,
-    add: () => `Ajoute ${act.ex.name} (${n} séries) ${g === 'Abdos' ? `à la fin de « ${act.p.name} »${act.again ? ', pour un deuxième passage dans la semaine' : ''}` : `à « ${act.p.name} »`}.`,
+    add: () => `Ajoute ${act.ex.name} (${n} séries) ${g === 'Abdos' ? `à la fin de « ${act.p.name} »${act.again ? ', pour un deuxième passage dans la semaine' : ''}` : `à « ${act.p.name} »`}.${act.ready ? ` À faire à partir de ${whenLabel(act.ready)}, le temps de récupérer.` : ''}`,
     more: () => `Ajoute une série à chacun de ses exercices dans « ${act.p.name} ».`,
     new: () => 'Aucun de tes programmes ne le travaille directement. Prévois une séance dédiée par semaine.' + (activeSplit() ? ' Place-la ensuite dans ton split.' : ''),
   }[act.kind]();
@@ -109,8 +111,10 @@ function absSection() {
   const done = muscleSets(weekSessions(0)).Abdos || 0;
   const plan = recoveryPlan(), rec = plan.muscles.Abdos;
   const left = Math.max(0, ABS_START - done), act = coachPlan('Abdos', coachBalance(), plan);
-  const status = !left ? 'Ta dose de départ est faite cette semaine. Tu peux monter vers 10 séries si tu récupères bien.'
-    : rec && !rec.ready ? `Laisse-les récupérer : prochain passage ${whenLabel(dayDiff(rec.day, Date.now()))}, à la fin de ta séance.`
+  const resting = rec && !rec.ready ? whenLabel(dayDiff(rec.day, Date.now())) : '';
+  const status = !left && resting ? `Ta dose de départ est faite cette semaine. Laisse-les récupérer : pas avant ${resting}.`
+    : !left ? 'Ta dose de départ est faite cette semaine. Tu peux monter vers 10 séries si tu récupères bien.'
+    : resting ? `Laisse-les récupérer : prochain passage à partir de ${resting}, à la fin de ta séance.`
     : `Encore ${fmtSets(left)} série${left > 1 ? 's' : ''} cette semaine. Le bon moment : à la fin de ta prochaine séance${plan.best ? ` (${plan.best.p.name}, ${whenLabel(plan.best.inDays)})` : ''}.`;
   return `<section class="stack" id="abdos"><h2 class="h2">Tes abdos</h2>
     <div class="card coach-card">

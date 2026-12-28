@@ -329,12 +329,13 @@ function muscleRecovery(now = Date.now()) {
     if (dayDiff(now, s.start) > 14) return;
     const tot = muscleSets([s]), tired = perfDropped(s, hist.slice(0, i));
     for (const g in tot) {
-      if (tot[g] < 2) continue; // travail trop léger pour compter
+      const direct = s.exercises.some(e => doneSets(e).length && muscleShare(e.name)[g] === 1);
+      if (tot[g] < 2 && !direct) continue; // travail trop léger pour compter
       const prev = out[g];
       // Muscle retravaillé avant d'être prêt : la fatigue restante s'ajoute
       const left = prev ? prev.sets * Math.max(0, 1 - (s.start - prev.last) / 3600000 / prev.hours) : 0;
       const sets = tot[g] + left, hours = recoveryHours(g, sets, left > 0) + (tired ? 24 : 0);
-      out[g] = { sets, hours, tired, last: s.end || s.start, day: addDays(s.start, Math.ceil((hours - 6) / 24)) }; // 6 h de marge : l'heure exacte de la séance importe peu
+      out[g] = { sets, hours, tired, last: s.end || s.start, day: addDays(s.start, Math.max(direct ? 2 : 1, Math.ceil((hours - 6) / 24))) }; // 6 h de marge : l'heure exacte importe peu ; muscle ciblé : toujours un jour complet de repos
     }
   });
   for (const g in out) {
@@ -384,13 +385,19 @@ function recoveryPlan(now = Date.now()) {
       const l = [...db.history].reverse().find(s => s.programId === p.id);
       if (l && addDays(l.start, 2) > day) day = addDays(l.start, 2);
     }
-    return { p, day, wait, known: main.length > 0, inDays: dayDiff(day, now), order: (db.programs.indexOf(p) - li - 1 + n) % n };
+    // Muscles ciblés en complément (souvent les abdos) : ils ne retardent pas la séance, mais on conseille de les sauter ce jour-là
+    const skip = Object.keys(muscles).filter(g => !main.includes(g) && muscles[g].day > day && hasDirect(p.exercises, g));
+    return { p, day, wait, skip, known: main.length > 0, inDays: dayDiff(day, now), order: (db.programs.indexOf(p) - li - 1 + n) % n };
   }).sort((a, b) => a.day - b.day || a.order - b.order); // à égalité : le suivant dans la rotation
   return { items, best: items[0] || null, muscles, rest };
 }
 const whenLabel = n => n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n < 7 ? DAYS[addDays(Date.now(), n).getDay()] : `dans ${n} jours`;
 const listFr = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
 function waitReason(it, rest) {
+  const why = waitWhy(it, rest);
+  return it.skip.length ? `${why} · sans ${listFr(it.skip.map(g => g.toLowerCase()))}, encore en récupération` : why;
+}
+function waitWhy(it, rest) {
   if (rest.pause && it.inDays > 0 && it.day.getTime() === rest.day.getTime()) return `Pause après ${rest.run} jours d’affilée`;
   if (it.wait.length) return `En récupération : ${listFr(it.wait.map(g => g.toLowerCase()))}`;
   if (!it.known) return 'Exercices hors bibliothèque : estimation simple';
