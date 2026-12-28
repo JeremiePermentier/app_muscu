@@ -518,3 +518,8 @@ svg { flex-shrink: 0; }
 .coach-q > div { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; font-size: 14px; line-height: 1.55; color: var(--muted); }
 .coach-q b { color: var(--text); }
 [data-theme="brut"] .coach-q { box-shadow: var(--shadow-sm); }
+
+/* Correction d'un exercice dans une séance terminée */
+.recap-ex .link-btn, .detail-ex .link-btn { flex: none; margin: 0; }
+.fix { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+.fix .input { min-width: 0; width: 0; text-align: center; }

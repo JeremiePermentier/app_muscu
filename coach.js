@@ -167,7 +167,8 @@ function absFinisher() {
 }
 const absFinisherBtn = () => {
   const e = absFinisher();
-  return e ? `<button type="button" class="resume" data-action="abs-finish" data-ex="${esc(e.id)}"><span class="grow"><span class="label accent">Le bon moment pour les abdos</span><br><span class="item-title">Finir par ${e.sets} × ${esc(e.name)}</span></span>${I.plus}</button>` : '';
+  return e ? `<button type="button" class="resume" data-action="abs-finish" data-ex="${esc(e.id)}"><span class="grow"><span class="label accent">Le bon moment pour les abdos</span><br><span class="item-title">Finir par ${e.sets} × ${esc(e.name)}</span></span>${I.plus}</button>
+    <button type="button" class="link-btn" data-action="abs-choose">Choisir un autre exercice d’abdos</button>` : '';
 };
 
 // Actions de l'écran ; renvoie true si l'action a été traitée

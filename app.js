@@ -67,7 +67,7 @@ function save() {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ============ État d'interface ============ */
-const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null, lib: { group: 'Tous', q: '', pick: false }, exId: null, addOpen: false, splitDraft: null };
+const ui = { view: db.active ? 'session' : 'home', histEx: null, draft: null, detailId: null, confirm: null, lib: { group: 'Tous', q: '', pick: false, swap: null }, fix: null, exId: null, addOpen: false, splitDraft: null };
 
 /* ============ Utilitaires ============ */
 const $app = document.getElementById('app');
@@ -550,16 +550,68 @@ function nextUp() {
   return null;
 }
 
+// Records battus par ces exercices, par rapport aux séances précédant beforeId (null : toutes)
+const recordsOf = (exercises, beforeId) => [...new Set(exercises.filter(e => {
+  const best = bestFor(e.name, beforeId), top = Math.max(...e.sets.map(s => s.kg));
+  return best ? top > best.kg : false;
+}).map(e => e.name))];
+
+/* Changer d'exercice : la bibliothèque sert de sélecteur, ui.lib.swap dit où va le choix
+   { to: 'session', x } séance en cours · { to: 'past', id, x, view } séance terminée · { to: 'add' } ajout en fin de séance */
+function swapTarget() {
+  const w = ui.lib.swap, s = !w ? null : w.to === 'past' ? db.history.find(h => h.id === w.id) : db.active;
+  return s && w.x != null ? s.exercises[w.x] : null;
+}
+function openSwap(swap, group) {
+  ui.lib = { group, q: '', pick: true, swap };
+  const ex = swapTarget(), e = ex && findExercise(ex.name);
+  if (e) ui.lib.group = e.group;
+  go('library', { confirm: null });
+}
+function closeSwap() {
+  const w = ui.lib.swap;
+  ui.lib.pick = false; ui.lib.swap = null;
+  go(w.to === 'past' ? w.view : 'session', null, 'prev');
+  $app.querySelector('.fix')?.scrollIntoView({ block: 'center' });
+}
+function applySwap(e) {
+  const w = ui.lib.swap, a = db.active, old = swapTarget();
+  if (w.to === 'add') {
+    if (a) { a.exercises.push(sessionExercise(exEntry(e))); a.idx = a.exercises.length - 1; save(); }
+  } else if (old && old.name !== e.name) {
+    if (w.to === 'past') {
+      const s = db.history.find(h => h.id === w.id);
+      old.name = e.name; s.records = recordsOf(s.exercises, s.id);
+      ui.fix = { id: w.id, x: w.x };
+    } else {
+      // Les séries validées sont gardées ; les autres prennent les charges suggérées du nouvel exercice
+      const n = sessionExercise({ ...exEntry(e), sets: old.sets.length, ss: old.ss });
+      n.sets = n.sets.map((x, i) => old.sets[i].done ? { ...old.sets[i], sr: x.sr } : x);
+      a.exercises[w.x] = n;
+    }
+    save(); toast(`${w.to === 'past' ? 'Corrigé' : 'Remplacé'} : ${e.name}`);
+  }
+  closeSwap();
+}
+const swapPastBtn = (s, x, view) => `<button type="button" class="link-btn" data-action="swap-past" data-id="${esc(s.id)}" data-x="${x}" data-view="${view}" aria-label="Changer l’exercice ${esc(s.exercises[x].name)}">Changer</button>`;
+// Après une correction : charges et reps modifiables, car celles de l'ancien exercice ne conviennent pas toujours
+function fixFields(s, x) {
+  if (!ui.fix || ui.fix.id !== s.id || ui.fix.x !== x) return '';
+  const e = s.exercises[x], unit = (findExercise(e.name) || {}).sec ? 'Secondes' : 'Répétitions';
+  return `<div class="fix"><span class="item-sub">Vérifie tes séries (kg × ${unit.toLowerCase()})</span>
+    ${e.sets.map((y, i) => `<div class="row" style="gap:8px"><span class="set-n">${i + 1}</span>
+      <input class="input num grow" inputmode="decimal" data-fix="${i}" data-f="kg" value="${fmtKg(y.kg)}" aria-label="Poids série ${i + 1}"><span class="muted">×</span>
+      <input class="input num grow" inputmode="numeric" data-fix="${i}" data-f="reps" value="${y.reps}" aria-label="${unit} série ${i + 1}"></div>`).join('')}
+    <button type="button" class="btn secondary small" data-action="fix-done">C’est bon</button></div>`;
+}
+
 function finishSession() {
   const a = db.active;
   const exercises = a.exercises.filter(e => doneSets(e).length).map(e => ({ name: e.name, sets: doneSets(e).map(s => ({ kg: s.kg || 0, reps: s.reps || 0, done: true })) }));
   if (!exercises.length) {
     db.active = null; save(); releaseAwake(); go('home'); toast('Séance annulée (aucune série validée)'); return;
   }
-  const records = exercises.filter(e => {
-    const best = bestFor(e.name, null), top = Math.max(...e.sets.map(s => s.kg));
-    return best ? top > best.kg : false;
-  }).map(e => e.name);
+  const records = recordsOf(exercises, null);
   db.history.push({ id: a.id, programId: a.programId, name: a.name, start: a.start, end: Date.now(), exercises, records });
   db.active = null; save(); releaseAwake();
   go('recap', { detailId: a.id });
@@ -801,14 +853,15 @@ function libList() {
   return list.map(e => `<div class="row" style="gap:8px"><button type="button" class="list-item grow ex-item" data-action="open-ex" data-id="${esc(e.id)}">
     <div class="fig-thumb">${exerciseSvg(e, { animate: false, label: false })}</div>
     <div class="col grow"><span class="item-title">${esc(e.name)}</span><span class="item-sub">${esc(e.muscles.join(', '))} · ${esc(e.equip)}</span></div>${ui.lib.pick ? '' : I.chev}</button>
-    ${ui.lib.pick ? `<button type="button" class="icon-btn ink" aria-label="Ajouter ${esc(e.name)}" data-action="pick-ex" data-id="${esc(e.id)}">${I.plus}</button>` : ''}</div>`).join('');
+    ${ui.lib.pick ? `<button type="button" class="icon-btn ink" aria-label="${swapTarget() ? 'Choisir' : 'Ajouter'} ${esc(e.name)}" data-action="pick-ex" data-id="${esc(e.id)}">${swapTarget() ? I.check(3) : I.plus}</button>` : ''}</div>`).join('');
 }
 function viewLibrary() {
-  const pick = ui.lib.pick;
+  const pick = ui.lib.pick, swap = pick && ui.lib.swap, old = swap && swapTarget(), kept = old && swap.to === 'session' ? doneSets(old).length : 0;
   const groups = ['Tous', ...GROUPS];
   return `<main class="screen ${pick ? '' : 'with-nav'}">
     ${pick
-      ? `<div class="between"><button type="button" class="icon-btn" aria-label="Retour au programme" data-action="pick-cancel">${I.back}</button><span class="item-title">Ajouter un exercice</span><div style="width:44px"></div></div>`
+      ? `<div class="between"><button type="button" class="icon-btn" aria-label="Retour" data-action="pick-cancel">${I.back}</button><span class="item-title">${old ? 'Changer d’exercice' : 'Ajouter un exercice'}</span><div style="width:44px"></div></div>
+        ${old ? `<p class="muted" style="margin:0">À la place de <b>${esc(old.name)}</b>.${kept ? ` ${kept > 1 ? `Tes ${kept} séries validées passeront` : 'Ta série validée passera'} sur le nouvel exercice.` : ''}</p>` : ''}`
       : '<h1 class="title-xl">Exercices</h1>'}
     <label><span class="sr">Rechercher un exercice</span><input class="input" type="search" data-lib-q value="${esc(ui.lib.q)}" placeholder="Rechercher (nom, muscle, matériel)" autocomplete="off" enterkeyhint="search"></label>
     <div class="tabs" role="tablist">${groups.map(g => `<button type="button" class="tab ${ui.lib.group === g ? 'active' : ''}" data-action="lib-group" data-g="${esc(g)}" aria-pressed="${ui.lib.group === g}">${esc(g)}</button>`).join('')}</div>
@@ -832,7 +885,7 @@ function viewExercise() {
     <div class="ex-facts"><div><b class="num">${e.sets}</b><span>séries</span></div><div><b class="num">${e.reps}</b><span>${e.sec ? 'secondes' : 'reps'}</span></div><div><b class="num">${mmss(e.rest)}</b><span>repos</span></div></div>
     <section class="stack"><h2 class="h2">Conseils</h2><ol class="tips">${e.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ol></section>
     ${pick
-      ? `<button type="button" class="btn" data-action="pick-ex" data-id="${esc(e.id)}">${I.plus} Ajouter à « ${esc(ui.draft.name.trim() || 'mon programme')} »</button>`
+      ? `<button type="button" class="btn" data-action="pick-ex" data-id="${esc(e.id)}">${swapTarget() ? 'Choisir cet exercice' : `${I.plus} Ajouter à « ${esc(ui.lib.swap ? db.active.name : ui.draft.name.trim() || 'mon programme')} »`}</button>`
       : `<button type="button" class="btn ${ui.addOpen ? 'secondary' : ''}" data-action="add-open">${ui.addOpen ? 'Fermer' : I.plus + ' Ajouter à un programme'}</button>${progs}`}
   </main>${pick ? '' : nav('library')}`;
 }
@@ -877,6 +930,7 @@ function viewSession() {
       <section class="card" style="padding:18px 16px;gap:14px">
         <div class="between" style="align-items:flex-start">
           <div class="col" style="gap:6px"><span class="label">Exercice ${a.idx + 1} / ${a.exercises.length}</span><h1 class="ex-title">${esc(ex.name)}</h1></div>
+          <button type="button" class="link-btn" style="flex:none;margin:0" data-action="swap-ex">Changer</button>
         </div>
         ${findExercise(ex.name) ? `<button type="button" class="fig-box session-fig" data-action="open-ex" data-id="${esc(findExercise(ex.name).id)}" aria-label="Voir la fiche de l’exercice">${exerciseSvg(findExercise(ex.name))}</button>` : ''}
         <div class="chips">
@@ -1018,7 +1072,7 @@ function viewRecap() {
     const pv = sessionVolume(prev), dv = pv ? Math.round((vol - pv) / pv * 100) : 0, dd = Math.round(((s.end - s.start) - (prev.end - prev.start)) / 60000);
     cmp = `<p class="muted recap-cmp">Par rapport au dernier « ${esc(s.name)} » : <b class="${dv >= 0 ? 'up' : 'down'}">${dv >= 0 ? '+' : '−'}${Math.abs(dv)} % de volume</b>, ${dd === 0 ? 'même durée' : `${Math.abs(dd)} min de ${dd > 0 ? 'plus' : 'moins'}`}.</p>`;
   }
-  const exRows = s.exercises.map(e => {
+  const exRows = s.exercises.map((e, x) => {
     const top = topSet(doneSets(e)), before = prevSetsFor(e.name, s.id), pt = before && topSet(before);
     let tag;
     if (!pt) tag = '<span class="trend new">Nouveau</span>';
@@ -1029,7 +1083,7 @@ function viewRecap() {
       tag = dr ? `<span class="trend ${dr > 0 ? 'up' : 'down'}">${dr > 0 ? '+' : '−'}${Math.abs(dr)} rep${Math.abs(dr) > 1 ? 's' : ''}</span>` : '<span class="trend same">=</span>';
     }
     return `<div class="list-item recap-ex"><div class="col grow"><span class="item-title">${esc(e.name)}${(s.records || []).includes(e.name) ? ` <span class="record" style="display:inline-flex">${I.trophy}</span>` : ''}</span>
-      <span class="item-sub">${doneSets(e).length} série${doneSets(e).length > 1 ? 's' : ''} · meilleure ${fmtKg(top.kg)} × ${top.reps}${pt ? ` (avant ${fmtKg(pt.kg)} × ${pt.reps})` : ''}</span></div>${tag}</div>`;
+      <span class="item-sub">${doneSets(e).length} série${doneSets(e).length > 1 ? 's' : ''} · meilleure ${fmtKg(top.kg)} × ${top.reps}${pt ? ` (avant ${fmtKg(pt.kg)} × ${pt.reps})` : ''}</span></div>${tag}${swapPastBtn(s, x, 'recap')}</div>${fixFields(s, x)}`;
   }).join('');
   const msets = muscleSets([s]), tw = todayWeight();
   const n = (s.records || []).length;
@@ -1065,9 +1119,9 @@ function viewDetail() {
     <div class="between"><button type="button" class="icon-btn" aria-label="Retour" data-go="history">${I.back}</button><span class="item-title">${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}</span><div style="width:44px"></div></div>
     <h1 class="hero-title">${esc(s.name)}</h1>
     <div class="stats" style="border:0"><div><b>${duration(s.end - s.start)}</b><span>durée</span></div><div><b>${sessionSets(s)}</b><span>séries</span></div><div><b>${fmtKg(Math.round(vol))}</b><span>kg soulevés</span></div></div>
-    <div class="stack">${s.exercises.map(e => `<div class="detail-ex">
-      <div class="between"><span class="item-title">${esc(e.name)}</span>${(s.records || []).includes(e.name) ? `<span class="record">${I.trophy} Record</span>` : ''}</div>
-      <div class="detail-sets">${e.sets.map(x => `<span class="chip num">${fmtKg(x.kg)} × ${x.reps}</span>`).join('')}</div></div>`).join('')}</div>
+    <div class="stack">${s.exercises.map((e, i) => `<div class="detail-ex">
+      <div class="between"><span class="item-title">${esc(e.name)}</span>${(s.records || []).includes(e.name) ? `<span class="record">${I.trophy} Record</span>` : ''}${swapPastBtn(s, i, 'detail')}</div>
+      ${fixFields(s, i) || `<div class="detail-sets">${e.sets.map(x => `<span class="chip num">${fmtKg(x.kg)} × ${x.reps}</span>`).join('')}</div>`}</div>`).join('')}</div>
     <button type="button" class="btn danger" data-action="del-session">${ui.confirm === 'del-session' ? 'Confirmer la suppression' : 'Supprimer cette séance'}</button>
   </main>`;
 }
@@ -1302,7 +1356,7 @@ $app.addEventListener('click', e => {
     }
     case 'open-weight': go('profile'); $app.classList.remove('enter'); requestAnimationFrame(() => document.getElementById('poids')?.scrollIntoView()); break;
     case 'del-weight': { db.weights = (db.weights || []).filter(w => w.id !== t.dataset.id); save(); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
-    case 'detail': go('detail', { detailId: t.dataset.id, confirm: null }); break;
+    case 'detail': go('detail', { detailId: t.dataset.id, confirm: null, fix: null }); break;
     case 'del-session': if (needConfirm('del-session')) break; db.history = db.history.filter(s => s.id !== ui.detailId); save(); go('history'); toast('Séance supprimée'); break;
     case 'new-program': openEditor(null); break;
     case 'edit-program': openEditor(db.programs.find(p => p.id === t.dataset.id)); break;
@@ -1386,10 +1440,16 @@ $app.addEventListener('click', e => {
       const e = findExercise(ui.exId); if (!e) break;
       openEditor(null); ui.draft.exercises = [exEntry(e)]; ui.draft.tags = e.group; render(); break;
     }
-    case 'lib-pick': ui.lib.pick = true; go('library'); break;
-    case 'pick-cancel': ui.lib.pick = false; go('edit'); break;
+    case 'lib-pick': ui.lib.pick = true; ui.lib.swap = null; go('library'); break;
+    case 'swap-ex': openSwap({ to: 'session', x: a.idx }, 'Tous'); break;
+    case 'swap-past': openSwap({ to: 'past', id: t.dataset.id, x: Number(t.dataset.x), view: t.dataset.view }, 'Tous'); break;
+    case 'abs-choose': openSwap({ to: 'add' }, 'Abdos'); break;
+    case 'fix-done': { ui.fix = null; const y = window.scrollY; render(); window.scrollTo(0, y); break; }
+    case 'pick-cancel': if (ui.lib.swap) { closeSwap(); break; } ui.lib.pick = false; go('edit'); break;
     case 'pick-ex': {
-      const e = findExercise(t.dataset.id); if (!e || !ui.draft) break;
+      const e = findExercise(t.dataset.id); if (!e) break;
+      if (ui.lib.swap) { applySwap(e); break; }
+      if (!ui.draft) break;
       const x = ui.draft.exercises;
       if (x.length === 1 && !x[0].name.trim()) x.length = 0;
       x.push(exEntry(e)); ui.lib.pick = false; go('edit'); toast(`${e.name} ajouté`); break;
@@ -1403,6 +1463,11 @@ $app.addEventListener('click', e => {
 $app.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.libQ != null) { ui.lib.q = t.value; const l = $app.querySelector('#lib-list'); if (l) l.innerHTML = libList(); return; }
+  if (t.dataset.fix != null && ui.fix) {
+    const s = db.history.find(h => h.id === ui.fix.id); if (!s) return;
+    s.exercises[ui.fix.x].sets[Number(t.dataset.fix)][t.dataset.f] = Math.max(0, (t.dataset.f === 'kg' ? parseNum(t.value) : parseInt(t.value)) || 0);
+    s.records = recordsOf(s.exercises, s.id); save(); return;
+  }
   if (t.dataset.set != null && db.active) {
     const s = db.active.exercises[db.active.idx].sets[Number(t.dataset.set)];
     const v = t.dataset.f === 'kg' ? parseNum(t.value) : (parseInt(t.value) || null);
@@ -1452,7 +1517,7 @@ $app.addEventListener('change', e => {
 });
 
 // Sélectionner tout le contenu d'un champ de série au toucher
-$app.addEventListener('focusin', e => { if (e.target.dataset.set != null) setTimeout(() => e.target.select(), 0); });
+$app.addEventListener('focusin', e => { if (e.target.dataset.set != null || e.target.dataset.fix != null) setTimeout(() => e.target.select(), 0); });
 
 render();
 if (db.active) keepAwake();
